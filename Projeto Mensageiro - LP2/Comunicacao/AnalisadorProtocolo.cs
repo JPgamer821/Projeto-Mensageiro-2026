@@ -131,6 +131,14 @@ namespace Projeto_Mensageiro___LP2.Comunicacao
                             : null
                     };
 
+                case "USUARIOS":
+                    VerificarQuantidade(campos, 2);
+                    return new ComandoProtocolo
+                    {
+                        Tipo = TipoComando.ListarUsuarios,
+                        Apelido = ValidarApelido(campos[1])
+                    };
+
                 case "SAIR":
                     VerificarQuantidade(campos, 2);
 

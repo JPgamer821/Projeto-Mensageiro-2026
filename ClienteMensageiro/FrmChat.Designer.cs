@@ -1,4 +1,5 @@
-﻿namespace ClienteMensageiro
+﻿
+namespace ClienteMensageiro
 {
     partial class FrmChat
     {
@@ -6,10 +7,8 @@
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing && (components != null))
-            {
+            if (disposing && components != null)
                 components.Dispose();
-            }
 
             base.Dispose(disposing);
         }
@@ -22,87 +21,93 @@
             this.btnEnviar = new System.Windows.Forms.Button();
             this.btnAnexar = new System.Windows.Forms.Button();
             this.btnSair = new System.Windows.Forms.Button();
+
             this.SuspendLayout();
-            // 
-            // tabConversas
-            // 
-            this.tabConversas.Location = new System.Drawing.Point(22, 71);
-            this.tabConversas.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
-            this.tabConversas.Name = "tabConversas";
-            this.tabConversas.SelectedIndex = 0;
-            this.tabConversas.Size = new System.Drawing.Size(968, 471);
-            this.tabConversas.TabIndex = 1;
-            // 
-            // btnNovaConversa
-            // 
-            this.btnNovaConversa.Location = new System.Drawing.Point(22, 19);
-            this.btnNovaConversa.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
+
+            // Formulário
+            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
+            this.ClientSize = new System.Drawing.Size(1000, 650);
+            this.MinimumSize = new System.Drawing.Size(750, 450);
+            this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
+            this.Name = "FrmChat";
+            this.Text = "Mensageiro";
+            this.BackColor = System.Drawing.Color.White;
+
+            // Botão de contatos
+            this.btnNovaConversa.Location = new System.Drawing.Point(65, 18);
+            this.btnNovaConversa.Size = new System.Drawing.Size(150, 34);
             this.btnNovaConversa.Name = "btnNovaConversa";
-            this.btnNovaConversa.Size = new System.Drawing.Size(163, 40);
-            this.btnNovaConversa.TabIndex = 0;
-            this.btnNovaConversa.Text = "+ Nova conversa";
+            this.btnNovaConversa.Text = "Contatos ▼";
             this.btnNovaConversa.UseVisualStyleBackColor = true;
             this.btnNovaConversa.Click += new System.EventHandler(this.btnNovaConversa_Click);
-            // 
-            // txtMensagem
-            // 
-            this.txtMensagem.Location = new System.Drawing.Point(22, 557);
-            this.txtMensagem.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
+
+            // Abas
+            this.tabConversas.Location = new System.Drawing.Point(20, 65);
+            this.tabConversas.Size = new System.Drawing.Size(960, 510);
+            this.tabConversas.Anchor =
+                System.Windows.Forms.AnchorStyles.Top |
+                System.Windows.Forms.AnchorStyles.Bottom |
+                System.Windows.Forms.AnchorStyles.Left |
+                System.Windows.Forms.AnchorStyles.Right;
+
+            this.tabConversas.Name = "tabConversas";
+
+            // Campo de mensagem
+            this.txtMensagem.Location = new System.Drawing.Point(20, 590);
+            this.txtMensagem.Size = new System.Drawing.Size(690, 30);
+            this.txtMensagem.Anchor =
+                System.Windows.Forms.AnchorStyles.Bottom |
+                System.Windows.Forms.AnchorStyles.Left |
+                System.Windows.Forms.AnchorStyles.Right;
+
             this.txtMensagem.Name = "txtMensagem";
-            this.txtMensagem.Size = new System.Drawing.Size(674, 26);
-            this.txtMensagem.TabIndex = 2;
-            // 
-            // btnEnviar
-            // 
-            this.btnEnviar.Location = new System.Drawing.Point(889, 550);
-            this.btnEnviar.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
+
+            // Botão enviar
+            this.btnEnviar.Location = new System.Drawing.Point(725, 585);
+            this.btnEnviar.Size = new System.Drawing.Size(110, 38);
+            this.btnEnviar.Anchor =
+                System.Windows.Forms.AnchorStyles.Bottom |
+                System.Windows.Forms.AnchorStyles.Right;
+
             this.btnEnviar.Name = "btnEnviar";
-            this.btnEnviar.Size = new System.Drawing.Size(101, 40);
-            this.btnEnviar.TabIndex = 4;
             this.btnEnviar.Text = "ENVIAR";
             this.btnEnviar.UseVisualStyleBackColor = true;
             this.btnEnviar.Click += new System.EventHandler(this.btnEnviar_Click);
-            // 
-            // btnAnexar
-            // 
-            this.btnAnexar.Location = new System.Drawing.Point(702, 550);
-            this.btnAnexar.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
+
+            // Botão anexar
+            this.btnAnexar.Location = new System.Drawing.Point(845, 585);
+            this.btnAnexar.Size = new System.Drawing.Size(135, 38);
+            this.btnAnexar.Anchor =
+                System.Windows.Forms.AnchorStyles.Bottom |
+                System.Windows.Forms.AnchorStyles.Right;
+
             this.btnAnexar.Name = "btnAnexar";
-            this.btnAnexar.Size = new System.Drawing.Size(169, 40);
-            this.btnAnexar.TabIndex = 3;
             this.btnAnexar.Text = "ANEXAR";
             this.btnAnexar.UseVisualStyleBackColor = true;
             this.btnAnexar.Click += new System.EventHandler(this.btnAnexar_Click);
-            // 
-            // btnSair
-            // 
-            this.btnSair.Location = new System.Drawing.Point(889, 19);
-            this.btnSair.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
+
+            // Botão sair
+            this.btnSair.Location = new System.Drawing.Point(879, 17);
+            this.btnSair.Size = new System.Drawing.Size(101, 35);
+            this.btnSair.Anchor =
+                System.Windows.Forms.AnchorStyles.Top |
+                System.Windows.Forms.AnchorStyles.Right;
+
             this.btnSair.Name = "btnSair";
-            this.btnSair.Size = new System.Drawing.Size(101, 40);
-            this.btnSair.TabIndex = 5;
             this.btnSair.Text = "SAIR";
             this.btnSair.UseVisualStyleBackColor = true;
             this.btnSair.Click += new System.EventHandler(this.btnSair_Click);
-            // 
-            // FrmChat
-            // 
-            this.AutoScaleDimensions = new System.Drawing.SizeF(9F, 20F);
-            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(1012, 596);
+
+            // Adicionar controles
             this.Controls.Add(this.btnSair);
             this.Controls.Add(this.btnAnexar);
             this.Controls.Add(this.btnEnviar);
             this.Controls.Add(this.txtMensagem);
             this.Controls.Add(this.tabConversas);
             this.Controls.Add(this.btnNovaConversa);
-            this.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
-            this.Name = "FrmChat";
-            this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "Mensageiro";
+
             this.ResumeLayout(false);
             this.PerformLayout();
-
         }
 
         private System.Windows.Forms.TabControl tabConversas;

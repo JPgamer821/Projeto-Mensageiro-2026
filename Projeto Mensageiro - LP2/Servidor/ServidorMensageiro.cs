@@ -59,6 +59,9 @@ namespace Projeto_Mensageiro___LP2.Servidor
                     case TipoComando.Sair:
                         return Sair(comando.Apelido);
 
+                    case TipoComando.ListarUsuarios:
+                        return ListarUsuarios(comando.Apelido);
+
                     default:
                         return "ERRO|COMANDO_INVALIDO";
                 }
@@ -242,6 +245,34 @@ namespace Projeto_Mensageiro___LP2.Servidor
                 string.Join(Environment.NewLine,
                 mensagens.Select(m => m.ToString()));
         }
+
+
+
+        private string ListarUsuarios(string apelido)
+        {
+            Usuario solicitante = gerenciador.Buscar(apelido);
+
+            if (solicitante == null || !solicitante.Online)
+                return "ERRO|USUARIO_NAO_CONECTADO";
+
+            var usuarios = gerenciador.Listar()
+                .Where(u =>
+                    !u.Apelido.Equals(
+                        apelido,
+                        StringComparison.OrdinalIgnoreCase))
+                .OrderBy(u => u.Apelido, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            string dados = string.Join("\n",
+                usuarios.Select(u =>
+                    u.Apelido + "|" + (u.Online ? "1" : "0")));
+
+            string base64 = Convert.ToBase64String(
+                System.Text.Encoding.UTF8.GetBytes(dados));
+
+            return "OK|USUARIOS|" + base64;
+        }
+
 
         private string Sair(string apelido)
         {

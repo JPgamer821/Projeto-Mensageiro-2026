@@ -163,7 +163,7 @@ namespace Projeto_Mensageiro___LP2.Servidor
                     if (mensagemRegistrada &&
                         !string.IsNullOrWhiteSpace(comando.Destinatario))
                     {
-                        NotificarUsuario(comando.Destinatario);
+                        NotificarUsuario(comando.Destinatario, comando.Remetente);
                     }
                 }
             }
@@ -194,6 +194,7 @@ namespace Projeto_Mensageiro___LP2.Servidor
             {
                 case TipoComando.Listar:
                 case TipoComando.Sair:
+                case TipoComando.ListarUsuarios:
                     return comando.Apelido;
 
                 case TipoComando.Enviar:
@@ -234,7 +235,7 @@ namespace Projeto_Mensageiro___LP2.Servidor
             }
         }
 
-        private void NotificarUsuario(string apelido)
+        private void NotificarUsuario(string apelido, string remetente)
         {
             ConexaoTcp conexao;
 
@@ -251,7 +252,7 @@ namespace Projeto_Mensageiro___LP2.Servidor
 
             try
             {
-                conexao.Enviar("NOVA_MENSAGEM");
+                conexao.Enviar("NOVA_MENSAGEM|" + remetente);
 
                 Console.WriteLine(
                     "Notificação TCP enviada para: " + apelido);

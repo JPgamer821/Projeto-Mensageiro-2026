@@ -8,7 +8,8 @@ namespace Projeto_Mensageiro___LP2.Comunicacao
         Enviar,
         EnviarArquivo,
         Listar,
-        Sair
+        Sair,
+        ListarUsuarios
     }
 
     public class ComandoProtocolo

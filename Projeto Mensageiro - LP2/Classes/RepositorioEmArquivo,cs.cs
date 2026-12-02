@@ -1,15 +1,18 @@
-﻿using System;
+﻿
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
+using System.Security.Cryptography;
 using Projeto_Mensageiro___LP2.Comunicacao;
 
 namespace Projeto_Mensageiro___LP2.Classes
 {
     internal class RepositorioEmArquivo : IRepositorioDeMensagens
     {
-        private string caminho;
+        private readonly string caminho;
 
         public RepositorioEmArquivo(string caminho)
         {
@@ -19,66 +22,14 @@ namespace Projeto_Mensageiro___LP2.Classes
                 File.WriteAllText(caminho, "");
         }
 
-        public void Guardar(Mensagem m)
+        public void Guardar(Mensagem mensagem)
         {
-            if (m == null)
-                throw new ArgumentNullException(nameof(m));
-
-            string data = m.DataHora.ToString(
-                "o", CultureInfo.InvariantCulture);
-
-            string linha;
-
-            MensagemSistema sistema = m as MensagemSistema;
-            MensagemArquivo arquivo = m as MensagemArquivo;
-            MensagemTexto texto = m as MensagemTexto;
-
-            if (sistema != null)
-            {
-                string destinatario = sistema.Destinatario == null
-                    ? ""
-                    : sistema.Destinatario.Apelido;
-
-                string relacionado = sistema.UsuarioRelacionado == null
-                    ? ""
-                    : sistema.UsuarioRelacionado.Apelido;
-
-                linha = "SISTEMA|" + data + "|" +
-                        destinatario + "|" +
-                        sistema.Tipo + "|" +
-                        relacionado + "|" +
-                        AnalisadorProtocolo.CodificarTexto(
-                            sistema.Conteudo);
-            }
-            else if (arquivo != null)
-            {
-                linha = "ARQUIVO|" + data + "|" +
-                        arquivo.Remetente.Apelido + "|" +
-                        arquivo.Destinatario.Apelido + "|" +
-                        AnalisadorProtocolo.CodificarTexto(
-                            arquivo.Conteudo) + "|" +
-                        AnalisadorProtocolo.CodificarTexto(
-                            arquivo.NomeArquivo) + "|" +
-                        AnalisadorProtocolo.CodificarTexto(
-                            arquivo.IdentificadorArquivo);
-            }
-            else if (texto != null)
-            {
-                linha = "TEXTO|" + data + "|" +
-                        texto.Remetente.Apelido + "|" +
-                        texto.Destinatario.Apelido + "|" +
-                        AnalisadorProtocolo.CodificarTexto(
-                            texto.Conteudo);
-            }
-            else
-            {
-                throw new NotSupportedException(
-                    "Tipo de mensagem não suportado.");
-            }
+            if (mensagem == null)
+                throw new ArgumentNullException(nameof(mensagem));
 
             File.AppendAllText(
                 caminho,
-                linha + Environment.NewLine,
+                Serializar(mensagem) + Environment.NewLine,
                 Encoding.UTF8);
         }
 
@@ -90,8 +41,7 @@ namespace Projeto_Mensageiro___LP2.Classes
                 new Dictionary<string, Usuario>(
                     StringComparer.OrdinalIgnoreCase);
 
-            string[] linhas = File.ReadAllLines(
-                caminho, Encoding.UTF8);
+            string[] linhas = File.ReadAllLines(caminho, Encoding.UTF8);
 
             foreach (string linha in linhas)
             {
@@ -106,28 +56,29 @@ namespace Projeto_Mensageiro___LP2.Classes
                     CultureInfo.InvariantCulture,
                     DateTimeStyles.RoundtripKind);
 
-                if (partes[0] == "TEXTO" && partes.Length == 5)
+                if (partes[0] == "TEXTO" &&
+                    (partes.Length == 5 || partes.Length == 6))
                 {
-                    Usuario remetente = ObterUsuario(
-                        usuarios, partes[2]);
-
-                    Usuario destinatario = ObterUsuario(
-                        usuarios, partes[3]);
+                    Usuario remetente = ObterUsuario(usuarios, partes[2]);
+                    Usuario destinatario = ObterUsuario(usuarios, partes[3]);
 
                     string conteudo =
                         AnalisadorProtocolo.DecodificarTexto(partes[4]);
 
+                    string id = partes.Length == 6
+                        ? partes[5]
+                        : GerarIdLegado(linha);
+
                     mensagens.Add(new MensagemTexto(
-                        remetente, destinatario, conteudo, data));
+                        remetente, destinatario, conteudo, data, id));
                 }
                 else if (partes[0] == "ARQUIVO" &&
-                         (partes.Length == 6 || partes.Length == 7))
+                         (partes.Length == 6 ||
+                          partes.Length == 7 ||
+                          partes.Length == 8))
                 {
-                    Usuario remetente = ObterUsuario(
-                        usuarios, partes[2]);
-
-                    Usuario destinatario = ObterUsuario(
-                        usuarios, partes[3]);
+                    Usuario remetente = ObterUsuario(usuarios, partes[2]);
+                    Usuario destinatario = ObterUsuario(usuarios, partes[3]);
 
                     string conteudo =
                         AnalisadorProtocolo.DecodificarTexto(partes[4]);
@@ -135,9 +86,13 @@ namespace Projeto_Mensageiro___LP2.Classes
                     string nomeArquivo =
                         AnalisadorProtocolo.DecodificarTexto(partes[5]);
 
-                    string identificador = partes.Length == 7
+                    string identificador = partes.Length >= 7
                         ? AnalisadorProtocolo.DecodificarTexto(partes[6])
                         : "";
+
+                    string id = partes.Length == 8
+                        ? partes[7]
+                        : GerarIdLegado(linha);
 
                     mensagens.Add(new MensagemArquivo(
                         remetente,
@@ -145,7 +100,8 @@ namespace Projeto_Mensageiro___LP2.Classes
                         conteudo,
                         nomeArquivo,
                         identificador,
-                        data));
+                        data,
+                        id));
                 }
                 else if (partes[0] == "SISTEMA" && partes.Length == 6)
                 {
@@ -183,6 +139,99 @@ namespace Projeto_Mensageiro___LP2.Classes
             }
 
             return mensagens;
+        }
+
+        public bool Excluir(string id)
+        {
+            if (string.IsNullOrWhiteSpace(id))
+                return false;
+
+            List<Mensagem> mensagens = Listar();
+
+            int quantidadeAnterior = mensagens.Count;
+
+            mensagens.RemoveAll(m =>
+                !(m is MensagemSistema) &&
+                string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase));
+
+            if (mensagens.Count == quantidadeAnterior)
+                return false;
+
+            List<string> linhas = mensagens
+                .Select(Serializar)
+                .ToList();
+
+            File.WriteAllLines(caminho, linhas, Encoding.UTF8);
+
+            return true;
+        }
+
+        private string Serializar(Mensagem mensagem)
+        {
+            string data = mensagem.DataHora.ToString(
+                "o", CultureInfo.InvariantCulture);
+
+            MensagemSistema sistema = mensagem as MensagemSistema;
+            MensagemArquivo arquivo = mensagem as MensagemArquivo;
+            MensagemTexto texto = mensagem as MensagemTexto;
+
+            if (sistema != null)
+            {
+                string destinatario = sistema.Destinatario == null
+                    ? ""
+                    : sistema.Destinatario.Apelido;
+
+                string relacionado = sistema.UsuarioRelacionado == null
+                    ? ""
+                    : sistema.UsuarioRelacionado.Apelido;
+
+                return "SISTEMA|" + data + "|" +
+                       destinatario + "|" +
+                       sistema.Tipo + "|" +
+                       relacionado + "|" +
+                       AnalisadorProtocolo.CodificarTexto(
+                           sistema.Conteudo);
+            }
+
+            if (arquivo != null)
+            {
+                return "ARQUIVO|" + data + "|" +
+                       arquivo.Remetente.Apelido + "|" +
+                       arquivo.Destinatario.Apelido + "|" +
+                       AnalisadorProtocolo.CodificarTexto(
+                           arquivo.Conteudo) + "|" +
+                       AnalisadorProtocolo.CodificarTexto(
+                           arquivo.NomeArquivo) + "|" +
+                       AnalisadorProtocolo.CodificarTexto(
+                           arquivo.IdentificadorArquivo) + "|" +
+                       arquivo.Id;
+            }
+
+            if (texto != null)
+            {
+                return "TEXTO|" + data + "|" +
+                       texto.Remetente.Apelido + "|" +
+                       texto.Destinatario.Apelido + "|" +
+                       AnalisadorProtocolo.CodificarTexto(
+                           texto.Conteudo) + "|" +
+                       texto.Id;
+            }
+
+            throw new NotSupportedException(
+                "Tipo de mensagem não suportado.");
+        }
+
+        private string GerarIdLegado(string linha)
+        {
+            using (SHA256 sha = SHA256.Create())
+            {
+                byte[] dados = Encoding.UTF8.GetBytes(linha);
+                byte[] hash = sha.ComputeHash(dados);
+
+                return BitConverter.ToString(hash)
+                    .Replace("-", "")
+                    .ToLowerInvariant();
+            }
         }
 
         private Usuario ObterUsuario(

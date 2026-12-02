@@ -62,6 +62,15 @@ namespace Projeto_Mensageiro___LP2.Servidor
                     case TipoComando.ListarUsuarios:
                         return ListarUsuarios(comando.Apelido);
 
+                    case TipoComando.AdicionarContato:
+                        return AdicionarContato(comando.Apelido, comando.Destinatario);
+
+                    case TipoComando.Excluir:
+                        return Excluir(comando);
+
+                    case TipoComando.Encaminhar:
+                        return Encaminhar(comando);
+
                     default:
                         return "ERRO|COMANDO_INVALIDO";
                 }
@@ -274,6 +283,26 @@ namespace Projeto_Mensageiro___LP2.Servidor
         }
 
 
+        private string AdicionarContato(string solicitanteApelido, string contatoApelido)
+        {
+            Usuario solicitante = gerenciador.Buscar(solicitanteApelido);
+
+            if (solicitante == null || !solicitante.Online)
+                return "ERRO|USUARIO_NAO_CONECTADO";
+
+            if (string.Equals(solicitanteApelido, contatoApelido,
+                StringComparison.OrdinalIgnoreCase))
+                return "ERRO|NAO_PODE_ADICIONAR_A_SI_MESMO";
+
+            Usuario contato = gerenciador.Buscar(contatoApelido);
+
+            if (contato == null)
+                contato = gerenciador.ObterOuCadastrar(contatoApelido);
+
+            return "OK|ADICIONARCONTATO|" + contato.Apelido + "|" +
+                (contato.Online ? "1" : "0");
+        }
+
         private string Sair(string apelido)
         {
             Usuario usuario = gerenciador.Buscar(apelido);
@@ -289,5 +318,137 @@ namespace Projeto_Mensageiro___LP2.Servidor
 
             return "OK|SAIR|" + usuario.Apelido;
         }
+
+        private string Excluir(ComandoProtocolo comando)
+        {
+            Usuario solicitante = gerenciador.Buscar(comando.Apelido);
+
+            if (solicitante == null || !solicitante.Online)
+                return "ERRO|USUARIO_NAO_CONECTADO";
+
+            Mensagem mensagem = historico.Listar()
+                .FirstOrDefault(m =>
+                    !(m is MensagemSistema) &&
+                    string.Equals(
+                        m.Id,
+                        comando.IdMensagem,
+                        StringComparison.OrdinalIgnoreCase));
+
+            if (mensagem == null)
+                return "ERRO|MENSAGEM_NAO_ENCONTRADA";
+
+            bool participa =
+                (mensagem.Remetente != null &&
+                 mensagem.Remetente.Equals(solicitante)) ||
+                (mensagem.Destinatario != null &&
+                 mensagem.Destinatario.Equals(solicitante));
+
+            if (!participa)
+                return "ERRO|SEM_PERMISSAO_PARA_EXCLUIR";
+
+            string remetente = mensagem.Remetente.Apelido;
+            string destinatario = mensagem.Destinatario.Apelido;
+
+            MensagemArquivo arquivo = mensagem as MensagemArquivo;
+            string identificadorArquivo = arquivo == null
+                ? null
+                : arquivo.IdentificadorArquivo;
+
+            if (!historico.Excluir(comando.IdMensagem))
+                return "ERRO|FALHA_AO_EXCLUIR";
+
+            // Só apaga o arquivo físico se nenhuma outra mensagem
+            // ainda estiver utilizando o mesmo identificador.
+            if (!string.IsNullOrWhiteSpace(identificadorArquivo))
+            {
+                bool arquivoAindaUtilizado = historico.Listar()
+                    .OfType<MensagemArquivo>()
+                    .Any(m => string.Equals(
+                        m.IdentificadorArquivo,
+                        identificadorArquivo,
+                        StringComparison.OrdinalIgnoreCase));
+
+                if (!arquivoAindaUtilizado)
+                {
+                    string caminho = Path.Combine(
+                        pastaArquivos,
+                        Path.GetFileName(identificadorArquivo));
+
+                    if (File.Exists(caminho))
+                        File.Delete(caminho);
+                }
+            }
+
+            return "OK|EXCLUIR|" + comando.IdMensagem + "|" +
+                   remetente + "|" + destinatario;
+        }
+
+        private string Encaminhar(ComandoProtocolo comando)
+        {
+            Usuario remetente = gerenciador.Buscar(comando.Apelido);
+
+            if (remetente == null || !remetente.Online)
+                return "ERRO|USUARIO_NAO_CONECTADO";
+
+            Mensagem original = historico.Listar()
+                .FirstOrDefault(m =>
+                    !(m is MensagemSistema) &&
+                    string.Equals(
+                        m.Id,
+                        comando.IdMensagem,
+                        StringComparison.OrdinalIgnoreCase));
+
+            if (original == null)
+                return "ERRO|MENSAGEM_NAO_ENCONTRADA";
+
+            bool participa =
+                (original.Remetente != null &&
+                 original.Remetente.Equals(remetente)) ||
+                (original.Destinatario != null &&
+                 original.Destinatario.Equals(remetente));
+
+            if (!participa)
+                return "ERRO|SEM_PERMISSAO_PARA_ENCAMINHAR";
+
+            if (string.Equals(
+                comando.Apelido,
+                comando.Destinatario,
+                StringComparison.OrdinalIgnoreCase))
+            {
+                return "ERRO|DESTINATARIO_INVALIDO";
+            }
+
+            Usuario destinatario =
+                gerenciador.ObterOuCadastrar(comando.Destinatario);
+
+            MensagemArquivo arquivoOriginal =
+                original as MensagemArquivo;
+
+            Mensagem encaminhada;
+
+            if (arquivoOriginal != null)
+            {
+                encaminhada = new MensagemArquivo(
+                    remetente,
+                    destinatario,
+                    arquivoOriginal.Conteudo,
+                    arquivoOriginal.NomeArquivo,
+                    arquivoOriginal.IdentificadorArquivo,
+                    DateTime.Now);
+            }
+            else
+            {
+                encaminhada = new MensagemTexto(
+                    remetente,
+                    destinatario,
+                    original.Conteudo,
+                    DateTime.Now);
+            }
+
+            historico.Guardar(encaminhada);
+
+            return "OK|ENCAMINHAR|" + destinatario.Apelido;
+        }
+
     }
 }

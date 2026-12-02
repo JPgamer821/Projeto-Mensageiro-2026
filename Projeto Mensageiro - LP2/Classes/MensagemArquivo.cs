@@ -1,11 +1,11 @@
-﻿using System;
+﻿
+using System;
 
 namespace Projeto_Mensageiro___LP2.Classes
 {
     public class MensagemArquivo : Mensagem
     {
         public string NomeArquivo { get; private set; }
-
         public string IdentificadorArquivo { get; private set; }
 
         public MensagemArquivo(
@@ -14,7 +14,7 @@ namespace Projeto_Mensageiro___LP2.Classes
             string texto,
             string nomeArquivo)
             : this(remetente, destinatario, texto,
-                   nomeArquivo, "", DateTime.Now)
+                   nomeArquivo, "", DateTime.Now, null)
         {
         }
 
@@ -25,7 +25,7 @@ namespace Projeto_Mensageiro___LP2.Classes
             string nomeArquivo,
             DateTime dataHora)
             : this(remetente, destinatario, texto,
-                   nomeArquivo, "", dataHora)
+                   nomeArquivo, "", dataHora, null)
         {
         }
 
@@ -36,7 +36,20 @@ namespace Projeto_Mensageiro___LP2.Classes
             string nomeArquivo,
             string identificadorArquivo,
             DateTime dataHora)
-            : base(remetente, destinatario, texto, dataHora)
+            : this(remetente, destinatario, texto,
+                   nomeArquivo, identificadorArquivo, dataHora, null)
+        {
+        }
+
+        public MensagemArquivo(
+            Usuario remetente,
+            Usuario destinatario,
+            string texto,
+            string nomeArquivo,
+            string identificadorArquivo,
+            DateTime dataHora,
+            string id)
+            : base(remetente, destinatario, texto, dataHora, id)
         {
             if (string.IsNullOrWhiteSpace(nomeArquivo))
                 throw new ArgumentException("Informe o nome do arquivo.");

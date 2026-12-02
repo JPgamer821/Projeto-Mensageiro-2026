@@ -1,4 +1,5 @@
-﻿using System;
+﻿
+using System;
 
 namespace Projeto_Mensageiro___LP2.Comunicacao
 {
@@ -9,7 +10,10 @@ namespace Projeto_Mensageiro___LP2.Comunicacao
         EnviarArquivo,
         Listar,
         Sair,
-        ListarUsuarios
+        ListarUsuarios,
+        AdicionarContato,
+        Excluir,
+        Encaminhar
     }
 
     public class ComandoProtocolo
@@ -21,7 +25,7 @@ namespace Projeto_Mensageiro___LP2.Comunicacao
         public DateTime? DataHora { get; internal set; }
         public string Texto { get; internal set; }
         public string NomeArquivo { get; internal set; }
-
+        public string IdMensagem { get; internal set; }
         public byte[] DadosArquivo { get; internal set; }
     }
 }

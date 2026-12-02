@@ -135,6 +135,8 @@ namespace Projeto_Mensageiro___LP2.Servidor
                         continue;
                     }
 
+
+
                     string apelido = ObterApelido(comando);
 
                     if (!string.IsNullOrWhiteSpace(apelido))
@@ -150,6 +152,28 @@ namespace Projeto_Mensageiro___LP2.Servidor
                         resposta =
                             servidorMensageiro.Processar(mensagem);
                     }
+
+                    if (resposta.StartsWith("OK|EXCLUIR|"))
+                    {
+                        string[] partes = resposta.Split('|');
+
+                        if (partes.Length >= 5)
+                        {
+                            string remetente = partes[3];
+                            string destinatario = partes[4];
+
+                            NotificarUsuario(destinatario, remetente);
+                            NotificarUsuario(remetente, destinatario);
+                        }
+                    }
+
+                    if (resposta.StartsWith("OK|ENCAMINHAR|"))
+                    {
+                        NotificarUsuario(
+                            comando.Destinatario,
+                            comando.Apelido);
+                    }
+
 
                     conexao.Enviar(resposta);
 
@@ -195,7 +219,11 @@ namespace Projeto_Mensageiro___LP2.Servidor
                 case TipoComando.Listar:
                 case TipoComando.Sair:
                 case TipoComando.ListarUsuarios:
+                case TipoComando.AdicionarContato:
+                case TipoComando.Excluir:
+                case TipoComando.Encaminhar:
                     return comando.Apelido;
+
 
                 case TipoComando.Enviar:
                 case TipoComando.EnviarArquivo:

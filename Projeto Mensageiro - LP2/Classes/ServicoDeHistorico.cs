@@ -1,12 +1,11 @@
 ﻿
-using System;
 using System.Collections.Generic;
 
 namespace Projeto_Mensageiro___LP2.Classes
 {
     internal class ServicoDeHistorico
     {
-        private IRepositorioDeMensagens repositorio;
+        private readonly IRepositorioDeMensagens repositorio;
 
         public ServicoDeHistorico(IRepositorioDeMensagens repositorio)
         {
@@ -26,6 +25,11 @@ namespace Projeto_Mensageiro___LP2.Classes
         public int Resumo()
         {
             return repositorio.Listar().Count;
+        }
+
+        public bool Excluir(string id)
+        {
+            return repositorio.Excluir(id);
         }
     }
 }

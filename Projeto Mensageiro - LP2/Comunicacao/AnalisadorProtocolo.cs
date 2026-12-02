@@ -139,6 +139,36 @@ namespace Projeto_Mensageiro___LP2.Comunicacao
                         Apelido = ValidarApelido(campos[1])
                     };
 
+                case "ADICIONARCONTATO":
+                    VerificarQuantidade(campos, 3);
+                    return new ComandoProtocolo
+                    {
+                        Tipo = TipoComando.AdicionarContato,
+                        Apelido = ValidarApelido(campos[1]),
+                        Destinatario = ValidarApelido(campos[2])
+                    };
+
+                case "EXCLUIR":
+                    VerificarQuantidade(campos, 3);
+
+                    return new ComandoProtocolo
+                    {
+                        Tipo = TipoComando.Excluir,
+                        Apelido = ValidarApelido(campos[1]),
+                        IdMensagem = ValidarIdMensagem(campos[2])
+                    };
+
+                case "ENCAMINHAR":
+                    VerificarQuantidade(campos, 4);
+
+                    return new ComandoProtocolo
+                    {
+                        Tipo = TipoComando.Encaminhar,
+                        Apelido = ValidarApelido(campos[1]),
+                        Destinatario = ValidarApelido(campos[2]),
+                        IdMensagem = ValidarIdMensagem(campos[3])
+                    };
+
                 case "SAIR":
                     VerificarQuantidade(campos, 2);
 
@@ -152,6 +182,20 @@ namespace Projeto_Mensageiro___LP2.Comunicacao
                     throw new ProtocoloInvalidoException(
                         "Comando desconhecido: " + comando);
             }
+        }
+
+        private static string ValidarIdMensagem(string id)
+        {
+            if (string.IsNullOrWhiteSpace(id) ||
+                id.Contains("|") ||
+                id.Contains("\r") ||
+                id.Contains("\n"))
+            {
+                throw new ProtocoloInvalidoException(
+                    "Identificador de mensagem inválido.");
+            }
+
+            return id;
         }
 
         public static string CodificarTexto(string texto)

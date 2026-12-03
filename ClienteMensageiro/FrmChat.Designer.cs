@@ -116,7 +116,7 @@ namespace ClienteMensageiro
             // 
             this.txtMensagem.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
-            this.txtMensagem.Location = new System.Drawing.Point(20, 612);
+            this.txtMensagem.Location = new System.Drawing.Point(20, 606);
             this.txtMensagem.Name = "txtMensagem";
             this.txtMensagem.Size = new System.Drawing.Size(690, 26);
             this.txtMensagem.TabIndex = 1;

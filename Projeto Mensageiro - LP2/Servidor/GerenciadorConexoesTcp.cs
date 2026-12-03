@@ -187,7 +187,9 @@ namespace Projeto_Mensageiro___LP2.Servidor
                     if (mensagemRegistrada &&
                         !string.IsNullOrWhiteSpace(comando.Destinatario))
                     {
-                        NotificarUsuario(comando.Destinatario, comando.Remetente);
+                        NotificarUsuario(
+                            comando.Destinatario,
+                            comando.Remetente);
                     }
                 }
             }
@@ -281,7 +283,10 @@ namespace Projeto_Mensageiro___LP2.Servidor
             try
             {
                 conexao.Enviar("NOVA_MENSAGEM|" + remetente);
-
+                Console.WriteLine(
+                    "ENVIANDO NOTIFICACAO: destinatario = " +
+                    apelido + " | remetente = " + remetente
+                );
                 Console.WriteLine(
                     "Notificação TCP enviada para: " + apelido);
             }

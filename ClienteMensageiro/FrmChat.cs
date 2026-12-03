@@ -64,7 +64,7 @@ namespace ClienteMensageiro
             btnNotificacoes.Text = "●";
             btnNotificacoes.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
             btnNotificacoes.Size = new Size(42, 34);
-            btnNotificacoes.Location = new Point(820, 18);
+            btnNotificacoes.Location = new Point(pnlTitulo.Width - 150,11);
             btnNotificacoes.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnNotificacoes.Visible = false;
             btnNotificacoes.Enabled = false;
@@ -72,8 +72,19 @@ namespace ClienteMensageiro
             btnNotificacoes.ForeColor = Color.White;
             btnNotificacoes.FlatStyle = FlatStyle.Flat;
             btnNotificacoes.FlatAppearance.BorderSize = 0;
+            btnNotificacoes.FlatStyle = FlatStyle.Flat;
+            btnNotificacoes.FlatAppearance.BorderSize = 2;
+            btnNotificacoes.FlatAppearance.BorderColor = Color.Black;
+            btnNotificacoes.FlatStyle = FlatStyle.Flat;
+            btnNotificacoes.FlatAppearance.BorderSize = 2;
+            btnNotificacoes.FlatAppearance.BorderColor = Color.DarkGreen;
+
+            btnNotificacoes.TextAlign = ContentAlignment.MiddleCenter;
+            btnNotificacoes.AutoSize = false;
+            btnNotificacoes.Size = new Size(80, 35);
             btnNotificacoes.Click += BtnNotificacoes_Click;
-            Controls.Add(btnNotificacoes);
+            pnlTitulo.Controls.Add(btnNotificacoes);
+            btnNotificacoes.BringToFront();
 
 
             btnConfiguracoes.Text = "⚙";
@@ -108,11 +119,12 @@ namespace ClienteMensageiro
             AplicarTema();
             CarregarContatos();
             temporizador.Start();
-            // Registra imediatamente a conexão TCP deste usuário no servidor.
+
             try
             {
                 aguardandoUsuarios = true;
                 canalTcp.Enviar("USUARIOS|" + apelido);
+                canalTcp.Enviar("NAOLIDAS|" + apelido);
             }
             catch (Exception erro)
             {
@@ -142,7 +154,7 @@ namespace ClienteMensageiro
         private static extern IntPtr SendMessage(
             IntPtr hWnd, int Msg, int wParam, int lParam);
 
-        // Permite arrastar a janela pela barra superior.
+
         private void BarraTitulo_MouseDown(object sender, MouseEventArgs e)
         {
             if (e.Button == MouseButtons.Left)
@@ -152,13 +164,13 @@ namespace ClienteMensageiro
             }
         }
 
-        // Minimizar janela.
+
         private void BtnMinimizar_Click(object sender, EventArgs e)
         {
             WindowState = FormWindowState.Minimized;
         }
 
-        // Maximizar e restaurar.
+
         private void BtnMaximizar_Click(object sender, EventArgs e)
         {
             if (WindowState == FormWindowState.Maximized)
@@ -345,7 +357,15 @@ namespace ClienteMensageiro
             inicioSolicitacao = DateTime.Now;
         }
 
-        private void TabConversas_SelectedIndexChanged(object sender, EventArgs e) { SolicitarLista(); }
+        private void TabConversas_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            string contato = ObterContatoSelecionado();
+
+            if (contato != null)
+                MarcarContatoLido(contato);
+
+            SolicitarLista();
+        }
 
 
         private void AtualizarMensagens(string contato, string conteudo)
@@ -816,11 +836,36 @@ namespace ClienteMensageiro
 
                 if (resposta.StartsWith("NOVA_MENSAGEM|"))
                 {
-                    string remetente = resposta.Substring("NOVA_MENSAGEM|".Length).Trim();
-                    if (!string.IsNullOrWhiteSpace(remetente) && !notificacoesPendentes.Contains(remetente, StringComparer.OrdinalIgnoreCase)) notificacoesPendentes.Add(remetente);
-                    AtualizarBotaoNotificacao();
-                    if (aguardandoLista) atualizacaoPendente = true;
-                    else if (string.Equals(remetente, ObterContatoSelecionado(), StringComparison.OrdinalIgnoreCase)) SolicitarLista();
+                    string remetente =
+                        resposta.Substring("NOVA_MENSAGEM|".Length).Trim();
+
+                    if (!string.IsNullOrWhiteSpace(remetente))
+                    {
+                       
+                        if (string.Equals(
+                            remetente,
+                            ObterContatoSelecionado(),
+                            StringComparison.OrdinalIgnoreCase))
+                        {
+                            MarcarContatoLido(remetente);
+
+                            if (aguardandoLista)
+                                atualizacaoPendente = true;
+                            else
+                                SolicitarLista();
+                        }
+                        else
+                        {
+                            if (!notificacoesPendentes.Contains(
+                                remetente,
+                                StringComparer.OrdinalIgnoreCase))
+                            {
+                                notificacoesPendentes.Add(remetente);
+                            }
+
+                            AtualizarBotaoNotificacao();
+                        }
+                    }
                 }
                 else if (resposta.StartsWith("OK|ENVIAR|") ||
                      resposta.StartsWith("OK|ENVIARARQUIVO|") ||
@@ -860,7 +905,33 @@ namespace ClienteMensageiro
                             "Mensageiro");
                     }
                 }
+                else if (resposta.StartsWith("OK|NAOLIDAS|"))
+                {
+                    string base64 =
+                        resposta.Substring("OK|NAOLIDAS|".Length);
 
+                    string conteudo = Encoding.UTF8.GetString(
+                        Convert.FromBase64String(base64));
+
+                    notificacoesPendentes.Clear();
+
+                    foreach (string contato in conteudo.Split(
+                        new[] { '\n' },
+                        StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        string nome = contato.Trim();
+
+                        if (!string.IsNullOrWhiteSpace(nome) &&
+                            !notificacoesPendentes.Contains(
+                                nome,
+                                StringComparer.OrdinalIgnoreCase))
+                        {
+                            notificacoesPendentes.Add(nome);
+                        }
+                    }
+
+                    AtualizarBotaoNotificacao();
+                }
                 else if (resposta.StartsWith("OK|USUARIOS|"))
                 {
                     aguardandoUsuarios = false;
@@ -1036,24 +1107,53 @@ namespace ClienteMensageiro
 
         private void AtualizarBotaoNotificacao()
         {
-            bool tem = notificacoesPendentes.Count > 0;
-            btnNotificacoes.Visible = tem;
-            btnNotificacoes.Enabled = tem;
-            btnNotificacoes.BackColor = tem ? Color.LimeGreen : SystemColors.Control;
-            btnNotificacoes.ForeColor = tem ? Color.White : Color.Gray;
-            btnNotificacoes.Text = tem ? "● " + notificacoesPendentes.Count : "●";
+            int quantidade = notificacoesPendentes.Count;
+
+            btnNotificacoes.Visible = quantidade > 0;
+            btnNotificacoes.Enabled = quantidade > 0;
+
+            btnNotificacoes.BackColor = Color.LimeGreen;
+            btnNotificacoes.ForeColor = Color.White;
+
+            btnNotificacoes.Text = "● " + quantidade;
+
+            btnNotificacoes.TextAlign = ContentAlignment.MiddleCenter;
         }
 
         private void BtnNotificacoes_Click(object sender, EventArgs e)
         {
-            if (notificacoesPendentes.Count == 0) return;
+            if (notificacoesPendentes.Count == 0)
+                return;
+
             string contato = notificacoesPendentes[0];
-            notificacoesPendentes.RemoveAt(0);
+
+            MarcarContatoLido(contato);
+
             AbrirConversa(contato);
+
             AtualizarBotaoNotificacao();
         }
 
+        private void MarcarContatoLido(string contato)
+        {
+            if (string.IsNullOrWhiteSpace(contato))
+                return;
 
+            notificacoesPendentes.RemoveAll(c =>
+                string.Equals(
+                    c,
+                    contato,
+                    StringComparison.OrdinalIgnoreCase));
+
+            AtualizarBotaoNotificacao();
+
+            try
+            {
+                canalTcp.Enviar(
+                    "LIDA|" + apelido + "|" + contato);
+            }
+            catch{}
+        }
         private void BtnConfiguracoes_Click(object sender, EventArgs e)
         {
             ContextMenuStrip menu = new ContextMenuStrip();
@@ -1173,54 +1273,6 @@ namespace ClienteMensageiro
                     return null;
 
                 return lista.SelectedItem as ContatoItem;
-            }
-        }
-
-
-        private string SolicitarApelidoContato()
-        {
-            using (Form janela = new Form())
-            using (Label rotulo = new Label())
-            using (TextBox campo = new TextBox())
-            using (Button confirmar = new Button())
-            using (Button cancelar = new Button())
-            {
-                janela.Text = "Adicionar contato";
-                janela.FormBorderStyle = FormBorderStyle.FixedDialog;
-                janela.StartPosition = FormStartPosition.CenterParent;
-                janela.ClientSize = new Size(340, 125);
-                janela.MinimizeBox = false;
-                janela.MaximizeBox = false;
-                janela.ShowInTaskbar = false;
-
-                rotulo.Text = "Digite o apelido do usuário:";
-                rotulo.AutoSize = true;
-                rotulo.Location = new Point(15, 15);
-
-                campo.Location = new Point(15, 42);
-                campo.Size = new Size(310, 25);
-                campo.MaxLength = 40;
-
-                confirmar.Text = "Adicionar";
-                confirmar.DialogResult = DialogResult.OK;
-                confirmar.Location = new Point(155, 82);
-                confirmar.Size = new Size(80, 28);
-
-                cancelar.Text = "Cancelar";
-                cancelar.DialogResult = DialogResult.Cancel;
-                cancelar.Location = new Point(245, 82);
-                cancelar.Size = new Size(80, 28);
-
-                janela.Controls.Add(rotulo);
-                janela.Controls.Add(campo);
-                janela.Controls.Add(confirmar);
-                janela.Controls.Add(cancelar);
-                janela.AcceptButton = confirmar;
-                janela.CancelButton = cancelar;
-
-                return janela.ShowDialog(this) == DialogResult.OK
-                    ? campo.Text
-                    : null;
             }
         }
 

@@ -1,6 +1,8 @@
 ﻿using System;
 using System.IO;
 using System.Linq;
+using System.Text;
+using System.Collections.Generic;
 using Projeto_Mensageiro___LP2.Classes;
 using Projeto_Mensageiro___LP2.Comunicacao;
 
@@ -11,6 +13,10 @@ namespace Projeto_Mensageiro___LP2.Servidor
         private GerenciadorDeUsuarios gerenciador;
         private ServicoDeHistorico historico;
         private string pastaArquivos;
+        private readonly object bloqueioNaoLidas = new object();
+        private readonly HashSet<string> contatosNaoLidos =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private string caminhoNaoLidas;
 
         public ServidorMensageiro(
             GerenciadorDeUsuarios gerenciador,
@@ -27,6 +33,14 @@ namespace Projeto_Mensageiro___LP2.Servidor
 
             pastaArquivos = Path.Combine(pasta, "Arquivos");
 
+            Directory.CreateDirectory(pasta);
+            Directory.CreateDirectory(pastaArquivos);
+
+            caminhoNaoLidas = Path.Combine(
+                pasta,
+                "nao_lidas.txt"
+            );
+
             Directory.CreateDirectory(pastaArquivos);
 
             Console.WriteLine("Pasta de arquivos: " + pastaArquivos);
@@ -36,6 +50,21 @@ namespace Projeto_Mensageiro___LP2.Servidor
         {
             try
             {
+                if (linha.StartsWith("NAOLIDAS|"))
+                {
+                    string apelido = linha.Substring("NAOLIDAS|".Length);
+                    return ListarNaoLidas(apelido);
+                }
+
+                if (linha.StartsWith("LIDA|"))
+                {
+                    string[] partes = linha.Split('|');
+
+                    if (partes.Length != 3)
+                        return "ERRO|PROTOCOLO_INVALIDO";
+
+                    return MarcarComoLida(partes[1], partes[2]);
+                }
                 ComandoProtocolo comando =
                     AnalisadorProtocolo.Analisar(linha);
 
@@ -126,6 +155,11 @@ namespace Projeto_Mensageiro___LP2.Servidor
 
             historico.Guardar(mensagem);
 
+            RegistrarNaoLida(
+                destinatario.Apelido,
+                remetente.Apelido
+            );
+
             return "OK|ENVIAR|Mensagem registrada.";
         }
 
@@ -186,6 +220,11 @@ namespace Projeto_Mensageiro___LP2.Servidor
                 );
 
                 historico.Guardar(mensagem);
+
+                RegistrarNaoLida(
+                    destinatario.Apelido,
+                    remetente.Apelido
+                );
 
                 return "OK|ENVIARARQUIVO|Arquivo recebido e registrado.";
             }
@@ -357,8 +396,7 @@ namespace Projeto_Mensageiro___LP2.Servidor
             if (!historico.Excluir(comando.IdMensagem))
                 return "ERRO|FALHA_AO_EXCLUIR";
 
-            // Só apaga o arquivo físico se nenhuma outra mensagem
-            // ainda estiver utilizando o mesmo identificador.
+
             if (!string.IsNullOrWhiteSpace(identificadorArquivo))
             {
                 bool arquivoAindaUtilizado = historico.Listar()
@@ -447,8 +485,96 @@ namespace Projeto_Mensageiro___LP2.Servidor
 
             historico.Guardar(encaminhada);
 
+            RegistrarNaoLida(destinatario.Apelido,remetente.Apelido);
+
             return "OK|ENCAMINHAR|" + destinatario.Apelido;
         }
+        private string CriarChaveNaoLida(string usuario, string contato)
+        {
+            return usuario + "|" + contato;
+        }
 
+        private void CarregarNaoLidas()
+        {
+            lock (bloqueioNaoLidas)
+            {
+                contatosNaoLidos.Clear();
+
+                if (!File.Exists(caminhoNaoLidas))
+                    return;
+
+                foreach (string linha in File.ReadAllLines(caminhoNaoLidas))
+                {
+                    if (!string.IsNullOrWhiteSpace(linha))
+                        contatosNaoLidos.Add(linha);
+                }
+            }
+        }
+
+        private void SalvarNaoLidas()
+        {
+            lock (bloqueioNaoLidas)
+            {
+                File.WriteAllLines(caminhoNaoLidas, contatosNaoLidos);
+            }
+        }
+
+        private void RegistrarNaoLida(string destinatario, string remetente)
+        {
+            lock (bloqueioNaoLidas)
+            {
+                contatosNaoLidos.Add(
+                    CriarChaveNaoLida(destinatario, remetente));
+
+                SalvarNaoLidas();
+            }
+        }
+
+        private string ListarNaoLidas(string apelido)
+        {
+            Usuario usuario = gerenciador.Buscar(apelido);
+
+            if (usuario == null || !usuario.Online)
+                return "ERRO|USUARIO_NAO_CONECTADO";
+
+            List<string> contatos;
+
+            lock (bloqueioNaoLidas)
+            {
+                contatos = contatosNaoLidos
+                    .Where(chave =>
+                        chave.StartsWith(
+                            apelido + "|",
+                            StringComparison.OrdinalIgnoreCase))
+                    .Select(chave => chave.Substring(apelido.Length + 1))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+            }
+
+            string dados = string.Join("\n", contatos);
+
+            string base64 = Convert.ToBase64String(
+                Encoding.UTF8.GetBytes(dados));
+
+            return "OK|NAOLIDAS|" + base64;
+        }
+
+        private string MarcarComoLida(string apelido, string contato)
+        {
+            Usuario usuario = gerenciador.Buscar(apelido);
+
+            if (usuario == null || !usuario.Online)
+                return "ERRO|USUARIO_NAO_CONECTADO";
+
+            lock (bloqueioNaoLidas)
+            {
+                contatosNaoLidos.Remove(
+                    CriarChaveNaoLida(apelido, contato));
+
+                SalvarNaoLidas();
+            }
+
+            return "OK|LIDA|" + contato;
+        }
     }
 }

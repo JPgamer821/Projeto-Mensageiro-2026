@@ -21,27 +21,32 @@ namespace Projeto_Mensageiro___LP2.Servidor
         public ServidorMensageiro(
             GerenciadorDeUsuarios gerenciador,
             ServicoDeHistorico historico)
+            : this(gerenciador, historico, null)
         {
-            this.gerenciador = gerenciador;
-            this.historico = historico;
+        }
 
-            string pasta = Path.Combine(
-                Environment.GetFolderPath(
-                    Environment.SpecialFolder.LocalApplicationData),
-                "MensageiroCompartilhado"
-            );
+        // Construtor usado nos testes para evitar dados reais em AppData.
+        internal ServidorMensageiro(
+            GerenciadorDeUsuarios gerenciador,
+            ServicoDeHistorico historico,
+            string pastaBase)
+        {
+            this.gerenciador = gerenciador
+                ?? throw new ArgumentNullException(nameof(gerenciador));
+            this.historico = historico
+                ?? throw new ArgumentNullException(nameof(historico));
+
+            string pasta = string.IsNullOrWhiteSpace(pastaBase)
+                ? Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "MensageiroCompartilhado")
+                : pastaBase;
 
             pastaArquivos = Path.Combine(pasta, "Arquivos");
-
             Directory.CreateDirectory(pasta);
             Directory.CreateDirectory(pastaArquivos);
 
-            caminhoNaoLidas = Path.Combine(
-                pasta,
-                "nao_lidas.txt"
-            );
-
-            Directory.CreateDirectory(pastaArquivos);
+            caminhoNaoLidas = Path.Combine(pasta, "nao_lidas.txt");
 
             Console.WriteLine("Pasta de arquivos: " + pastaArquivos);
         }

@@ -45,6 +45,7 @@
   <ItemGroup>
     <Compile Include="Classes\CanalArquivo.cs" />
     <Compile Include="Classes\Conversa.cs" />
+    <Compile Include="Classes\RelatoriosLinq.cs" />
     <Compile Include="Classes\IRepositorioDeMensagens.cs" />
     <Compile Include="Classes\Mensagem.cs" />
     <Compile Include="Classes\MensagemArquivo.cs" />

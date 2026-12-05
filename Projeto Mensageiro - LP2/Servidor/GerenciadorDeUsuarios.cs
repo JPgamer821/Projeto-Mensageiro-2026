@@ -16,20 +16,22 @@ namespace Projeto_Mensageiro___LP2.Servidor
         private readonly string caminhoArquivo;
 
         public GerenciadorDeUsuarios()
+            : this(Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "MensageiroCompartilhado", "usuarios.txt"))
         {
-            string pasta = Path.Combine(
-                Environment.GetFolderPath(
-                    Environment.SpecialFolder.LocalApplicationData),
-                "MensageiroCompartilhado"
-            );
+        }
 
-            Directory.CreateDirectory(pasta);
+        // Permite testes isolados com usuarios.txt temporario, sem afetar o uso normal.
+        internal GerenciadorDeUsuarios(string caminhoArquivo)
+        {
+            if (string.IsNullOrWhiteSpace(caminhoArquivo))
+                throw new ArgumentException("Informe o caminho do arquivo.", nameof(caminhoArquivo));
 
-            caminhoArquivo = Path.Combine(
-                pasta,
-                "usuarios.txt"
-            );
-
+            this.caminhoArquivo = caminhoArquivo;
+            string pasta = Path.GetDirectoryName(caminhoArquivo);
+            if (!string.IsNullOrEmpty(pasta))
+                Directory.CreateDirectory(pasta);
             CarregarUsuarios();
         }
 

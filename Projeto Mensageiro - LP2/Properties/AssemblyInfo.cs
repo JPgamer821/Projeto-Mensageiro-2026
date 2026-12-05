@@ -19,3 +19,6 @@ using System.Runtime.InteropServices;
 
 [assembly: AssemblyVersion("1.0.0.0")]
 [assembly: AssemblyFileVersion("1.0.0.0")]
+
+// Permite aos testes acessarem as classes internas do servidor.
+[assembly: InternalsVisibleTo("MensageiroIF.Tests")]

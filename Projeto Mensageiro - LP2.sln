@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ClienteMensageiro", "Client
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ComunicacaoCompartilhada", "ComunicacaoCompartilhada\ComunicacaoCompartilhada.csproj", "{C76DA1FE-BB96-445C-9FB9-84E2F73BEFEF}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MensageiroIF.Tests", "MensageiroIF.Tests\MensageiroIF.Tests.csproj", "{C98A2F16-42EC-4D4E-9FC0-CA38658F107A}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -27,6 +29,10 @@ Global
 		{C76DA1FE-BB96-445C-9FB9-84E2F73BEFEF}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{C76DA1FE-BB96-445C-9FB9-84E2F73BEFEF}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{C76DA1FE-BB96-445C-9FB9-84E2F73BEFEF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C98A2F16-42EC-4D4E-9FC0-CA38658F107A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C98A2F16-42EC-4D4E-9FC0-CA38658F107A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C98A2F16-42EC-4D4E-9FC0-CA38658F107A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C98A2F16-42EC-4D4E-9FC0-CA38658F107A}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

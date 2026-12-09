@@ -1,0 +1,35 @@
+name: Testes unitarios Mensageiro IF
+
+on:
+  push:
+    branches:
+      - feature/testes-unitarios-linq-2026-12-05
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  compilar-e-testar:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar NuGet
+        uses: NuGet/setup-nuget@v2
+
+      - name: Configurar MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Restaurar pacotes
+        shell: pwsh
+        run: nuget restore "Projeto Mensageiro - LP2.sln"
+
+      - name: Compilar
+        shell: pwsh
+        run: msbuild "Projeto Mensageiro - LP2.sln" /m /p:Configuration=Debug '/p:Platform=Any CPU' /verbosity:minimal
+
+      - name: Executar MSTest
+        shell: pwsh
+        run: dotnet test "MensageiroIF.Tests/MensageiroIF.Tests.csproj" --configuration Debug --no-build --no-restore --logger "console;verbosity=normal"

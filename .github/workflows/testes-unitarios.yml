@@ -32,5 +32,15 @@ jobs:
         run: msbuild "Projeto Mensageiro - LP2.sln" /m /p:Configuration=Debug '/p:Platform=Any CPU' /verbosity:minimal
 
       - name: Executar MSTest
+        env:
+          MENSAGEIRO_CAPTURA: ${{ github.workspace }}\capturas
         shell: pwsh
         run: dotnet test "MensageiroIF.Tests/MensageiroIF.Tests.csproj" --configuration Debug --no-build --no-restore --logger "console;verbosity=normal"
+
+      - name: Publicar captura da interface
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: interface-mensageiro
+          path: capturas/*.png
+          if-no-files-found: warn

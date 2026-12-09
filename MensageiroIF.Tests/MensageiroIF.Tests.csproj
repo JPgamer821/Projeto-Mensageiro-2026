@@ -12,6 +12,8 @@
   </ItemGroup>
   <ItemGroup>
     <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <ProjectReference Include="..\ClienteMensageiro\ClienteMensageiro.csproj" />
     <ProjectReference Include="..\Projeto Mensageiro - LP2\Projeto Mensageiro - LP2.csproj" />
     <ProjectReference Include="..\ComunicacaoCompartilhada\ComunicacaoCompartilhada.csproj" />
   </ItemGroup>

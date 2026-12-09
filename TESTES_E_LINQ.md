@@ -9,7 +9,9 @@
 
 - `MensageiroIF.Tests/CanalEPersistenciaTests.cs`: 4 testes de comunicação por arquivo, TCP, persistência e igualdade de usuários.
 
-**Total: 41 métodos de teste.** Execute a suíte no Visual Studio ou confira o resultado no GitHub Actions.
+- `MensageiroIF.Tests/InterfaceTests.cs`: teste de interface em Windows, com canal simulado, busca, troca de conversa, envio, foto e captura.
+
+**Total: 42 métodos de teste.** Execute a suíte no Visual Studio ou confira o resultado no GitHub Actions.
 
 ## Como rodar os testes no Visual Studio
 

@@ -60,6 +60,8 @@ namespace ClienteMensageiro
         {
             InitializeComponent();
             btnNovaConversa.Text = "Atualizar contatos";
+            pnlTitulo.Controls.Add(btnNovaConversa);
+            btnNovaConversa.BringToFront();
             this.apelido = apelido;
             this.canal = canal ?? throw new ArgumentNullException(nameof(canal));
 
@@ -1273,6 +1275,17 @@ namespace ClienteMensageiro
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            if (txtBuscaContato.Focused || listaContatos.Focused)
+            {
+                if (keyData == Keys.Enter)
+                {
+                    if (listaContatos.SelectedItem == null && listaContatos.Items.Count > 0)
+                        listaContatos.SelectedIndex = 0;
+                    txtMensagem.Focus();
+                    return true;
+                }
+                return base.ProcessCmdKey(ref msg, keyData);
+            }
 
             if (keyData == Keys.Enter)
             {

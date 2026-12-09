@@ -50,6 +50,7 @@
     <Compile Include="Classes\IRepositorioDeMensagens.cs" />
     <Compile Include="Classes\Mensagem.cs" />
     <Compile Include="Classes\MensagemArquivo.cs" />
+    <Compile Include="Classes\MensagemAudio.cs" />
     <Compile Include="Classes\MensagemSistema.cs" />
     <Compile Include="Classes\MensagemTexto.cs" />
     <Compile Include="Classes\Pessoa.cs" />

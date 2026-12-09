@@ -74,6 +74,14 @@ namespace Projeto_Mensageiro___LP2.Classes
                     mensagens.Add(new MensagemTexto(
                         remetente, destinatario, conteudo, data, id));
                 }
+                else if (partes[0] == "AUDIO" && partes.Length == 7)
+                {
+                    Usuario remetente = ObterUsuario(usuarios, partes[2]);
+                    Usuario destinatario = ObterUsuario(usuarios, partes[3]);
+                    mensagens.Add(new MensagemAudio(remetente, destinatario,
+                        AnalisadorProtocolo.DecodificarTexto(partes[4]),
+                        int.Parse(partes[5], CultureInfo.InvariantCulture), data, partes[6]));
+                }
                 else if (partes[0] == "ARQUIVO" &&
                          (partes.Length == 6 ||
                           partes.Length == 7 ||
@@ -193,6 +201,15 @@ namespace Projeto_Mensageiro___LP2.Classes
                        relacionado + "|" +
                        AnalisadorProtocolo.CodificarTexto(
                            sistema.Conteudo);
+            }
+
+            MensagemAudio audio = mensagem as MensagemAudio;
+            if (audio != null)
+            {
+                return "AUDIO|" + data + "|" + audio.Remetente.Apelido + "|" +
+                    audio.Destinatario.Apelido + "|" +
+                    AnalisadorProtocolo.CodificarTexto(audio.IdentificadorArquivo) + "|" +
+                    audio.DuracaoSegundos.ToString(CultureInfo.InvariantCulture) + "|" + audio.Id;
             }
 
             if (arquivo != null)

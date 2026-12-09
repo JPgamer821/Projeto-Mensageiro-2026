@@ -42,6 +42,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="CanalArquivoBase.cs" />
+    <Compile Include="FormatoAudio.cs" />
     <Compile Include="ConfiguracaoCanal.cs" />
     <Compile Include="CanalTcpCliente.cs" />
     <Compile Include="CanalTcpServidor.cs" />

@@ -183,11 +183,12 @@ namespace Projeto_Mensageiro___LP2.Servidor
                     if (resposta.StartsWith("OK|SAIR|")) break;
 
                     Console.WriteLine(
-                        "Resposta enviada: " + resposta);
+                        "Resposta enviada: " + resposta.Split('|')[0]);
 
                     bool mensagemRegistrada =
                         resposta.StartsWith("OK|ENVIAR|") ||
-                        resposta.StartsWith("OK|ENVIARARQUIVO|");
+                        resposta.StartsWith("OK|ENVIARARQUIVO|") ||
+                        resposta.StartsWith("OK|ENVIARAUDIO|");
 
                     if (mensagemRegistrada &&
                         !string.IsNullOrWhiteSpace(comando.Destinatario))
@@ -229,6 +230,7 @@ namespace Projeto_Mensageiro___LP2.Servidor
             {
                 case TipoComando.Login:
                 case TipoComando.Perfil:
+                case TipoComando.BaixarAudio:
                 case TipoComando.ListarNaoLidas:
                 case TipoComando.MarcarLida:
                 case TipoComando.Listar:
@@ -242,6 +244,7 @@ namespace Projeto_Mensageiro___LP2.Servidor
 
                 case TipoComando.Enviar:
                 case TipoComando.EnviarArquivo:
+                case TipoComando.EnviarAudio:
                     return comando.Remetente;
 
                 default:

@@ -40,6 +40,15 @@ namespace ClienteMensageiro
         private readonly ListBox listaContatos = new ListBox();
         private readonly Label lblContatoAtual = new Label();
         private readonly Button btnPerfil = new Button();
+        private readonly Button btnAudio = new Button();
+        private readonly Timer timerAudio = new Timer { Interval = 200 };
+        private GravadorAudio gravador;
+        private DateTime inicioAudio;
+        private string destinatarioAudio;
+        private System.Media.SoundPlayer reprodutor;
+        private MemoryStream fluxoAudio;
+        private bool aguardandoAudio;
+        private DateTime inicioDownloadAudio;
         private readonly Dictionary<string, Image> fotos = new Dictionary<string, Image>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> codigosFotos = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, ContatoItem> usuariosDisponiveis =
@@ -70,6 +79,7 @@ namespace ClienteMensageiro
 
 
             MontarBarraContatos();
+            MontarBotaoAudio();
             btnPerfil.Text = "Minha foto";
             btnPerfil.Size = new Size(138, 48);
             btnPerfil.Location = new Point(245, 19);
@@ -585,6 +595,7 @@ namespace ClienteMensageiro
             txtMensagem.BackColor = corFundo;
             btnEnviar.BackColor = cor;
             btnAnexar.BackColor = corFundo;
+            if (gravador == null) btnAudio.BackColor = corFundo;
 
             // Fundo das conversas existentes.
             foreach (var painel in conversas.Values)
@@ -740,6 +751,10 @@ namespace ClienteMensageiro
                 @"\s*\[MSGID:[a-fA-F0-9]+\]\s*",
                 " ").Trim();
 
+            Match audio = Regex.Match(texto, @"\[AUDIO:(\d{1,2})\]");
+            bool ehAudio = audio.Success && !string.IsNullOrEmpty(idMensagem);
+            if (ehAudio) texto = "Mensagem de voz • " + audio.Groups[1].Value + "s";
+
             texto = Regex.Replace(
                 texto,
                 @"arquivo://(\S+)",
@@ -814,7 +829,32 @@ namespace ClienteMensageiro
             balao.Height = lblHora.Bottom + 7;
 
             balao.Controls.Add(lblAutor);
-            balao.Controls.Add(corpo);
+            if (ehAudio)
+            {
+                corpo.Visible = false;
+                balao.Controls.Add(corpo);
+                Button play = new Button
+                {
+                    Text = "▶ Reproduzir  " + audio.Groups[1].Value + "s",
+                    Location = new Point(8, 25),
+                    Size = new Size(145, 28),
+                    FlatStyle = FlatStyle.Flat
+                };
+                play.Click += (s, e) => SolicitarAudio(idMensagem);
+                Button parar = new Button
+                {
+                    Text = "■ Parar",
+                    Location = new Point(160, 25),
+                    Size = new Size(76, 28),
+                    FlatStyle = FlatStyle.Flat
+                };
+                parar.Click += (s, e) => PararReproducao();
+                balao.Controls.Add(play);
+                balao.Controls.Add(parar);
+                lblHora.Top = 57;
+                balao.Height = lblHora.Bottom + 7;
+            }
+            else balao.Controls.Add(corpo);
             balao.Controls.Add(lblHora);
 
             linha.Height = balao.Height + 4;
@@ -1077,7 +1117,7 @@ namespace ClienteMensageiro
                         (int)(painel.ClientSize.Width * 0.72)));
                     RichTextBox corpo = balao.Controls.OfType<RichTextBox>().FirstOrDefault();
                     Label hora = balao.Controls.OfType<Label>().LastOrDefault();
-                    if (corpo != null && hora != null)
+                    if (corpo != null && corpo.Visible && hora != null)
                     {
                         corpo.Width = balao.Width - 16;
                         Size medida = TextRenderer.MeasureText(corpo.Text + " ",
@@ -1113,6 +1153,145 @@ namespace ClienteMensageiro
             catch (Exception erro)
             {
                 MessageBox.Show("Não foi possível enviar: " + erro.Message);
+            }
+        }
+
+        private void MontarBotaoAudio()
+        {
+            btnAudio.Text = "🎙 ÁUDIO";
+            btnAudio.Font = new Font("Segoe UI", 9F);
+            btnAudio.Size = new Size(114, 38);
+            btnAudio.Location = new Point(724, 650);
+            btnAudio.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            btnAudio.Click += (s, e) =>
+            {
+                if (gravador == null) IniciarAudio();
+                else FinalizarAudio(true);
+            };
+            btnAudio.MouseUp += (s, e) =>
+            {
+                if (e.Button == MouseButtons.Right && gravador != null)
+                    FinalizarAudio(false);
+            };
+            Controls.Add(btnAudio);
+            timerAudio.Tick += (s, e) =>
+            {
+                int segundos = (int)(DateTime.Now - inicioAudio).TotalSeconds;
+                if (segundos >= 29) FinalizarAudio(true);
+                else btnAudio.Text = "■ " + segundos.ToString("00") + "s";
+            };
+        }
+
+        private void IniciarAudio()
+        {
+            destinatarioAudio = ObterContatoSelecionado();
+            if (destinatarioAudio == null)
+            {
+                MessageBox.Show("Selecione uma conversa.");
+                return;
+            }
+
+            try
+            {
+                PararReproducao();
+                gravador = new GravadorAudio();
+                gravador.Iniciar();
+                inicioAudio = DateTime.Now;
+                btnAudio.Text = "■ 00s";
+                btnAudio.BackColor = Color.MistyRose;
+                timerAudio.Start();
+            }
+            catch (Exception erro)
+            {
+                FinalizarAudio(false);
+                MessageBox.Show("Não foi possível gravar. Confira o microfone e as permissões do Windows. " + erro.Message);
+            }
+        }
+
+        private void FinalizarAudio(bool enviar)
+        {
+            timerAudio.Stop();
+            try
+            {
+                if (gravador != null && enviar)
+                {
+                    byte[] dados = gravador.Finalizar();
+                    EnviarAudio(destinatarioAudio, dados);
+                }
+            }
+            catch (Exception erro)
+            {
+                MessageBox.Show("Não foi possível enviar o áudio: " + erro.Message);
+            }
+            finally
+            {
+                if (gravador != null) gravador.Dispose();
+                gravador = null;
+                destinatarioAudio = null;
+                btnAudio.Text = "🎙 ÁUDIO";
+                btnAudio.BackColor = ControlPaint.Light(coresBaloes[indiceCor], 0.72f);
+            }
+        }
+
+        private void EnviarAudio(string destino, byte[] dados)
+        {
+            int duracao;
+            if (!FormatoAudio.TentarDuracao(dados, out duracao))
+                throw new InvalidOperationException("Gravação inválida ou acima de 30 segundos.");
+            canal.Enviar("ENVIARAUDIO|" + apelido + "|" + destino + "|" +
+                DateTime.Now.ToString("o") + "|" + Convert.ToBase64String(dados));
+        }
+
+        private void SolicitarAudio(string id)
+        {
+            if (aguardandoAudio) return;
+            try
+            {
+                PararReproducao();
+                canal.Enviar("BAIXARAUDIO|" + apelido + "|" + id);
+                aguardandoAudio = true;
+                inicioDownloadAudio = DateTime.Now;
+            }
+            catch (Exception erro)
+            {
+                MessageBox.Show("Não foi possível obter o áudio: " + erro.Message);
+            }
+        }
+
+        private void ReproduzirAudio(string codigo)
+        {
+            aguardandoAudio = false;
+            try
+            {
+                byte[] dados = Convert.FromBase64String(codigo);
+                int duracao;
+                if (!FormatoAudio.TentarDuracao(dados, out duracao))
+                    throw new InvalidOperationException("Áudio inválido.");
+                PararReproducao();
+                fluxoAudio = new MemoryStream(dados);
+                reprodutor = new System.Media.SoundPlayer(fluxoAudio);
+                reprodutor.Load();
+                reprodutor.Play();
+            }
+            catch (Exception erro)
+            {
+                PararReproducao();
+                MessageBox.Show("Não foi possível reproduzir: " + erro.Message);
+            }
+        }
+
+        private void PararReproducao()
+        {
+            if (reprodutor != null)
+            {
+                reprodutor.Stop();
+                reprodutor.Dispose();
+                reprodutor = null;
+            }
+            if (fluxoAudio != null)
+            {
+                fluxoAudio.Dispose();
+                fluxoAudio = null;
             }
         }
 
@@ -1159,6 +1338,8 @@ namespace ClienteMensageiro
         {
             try
             {
+                if (aguardandoAudio && (DateTime.Now - inicioDownloadAudio).TotalSeconds > 15)
+                    aguardandoAudio = false;
                 if (aguardandoLista && (DateTime.Now - inicioSolicitacao).TotalSeconds > 5)
                 {
                     aguardandoLista = false;
@@ -1215,7 +1396,12 @@ namespace ClienteMensageiro
                         }
                     }
                 }
-                else if (resposta.StartsWith("OK|ENVIAR|") ||
+                else if (resposta.StartsWith("OK|BAIXARAUDIO|"))
+                {
+                    if (aguardandoAudio) ReproduzirAudio(resposta.Substring("OK|BAIXARAUDIO|".Length));
+                }
+                else if (resposta.StartsWith("OK|ENVIARAUDIO|") ||
+                     resposta.StartsWith("OK|ENVIAR|") ||
                      resposta.StartsWith("OK|ENVIARARQUIVO|") ||
                      resposta.StartsWith("OK|EXCLUIR|") ||
                      resposta.StartsWith("OK|ENCAMINHAR|"))
@@ -1388,6 +1574,7 @@ namespace ClienteMensageiro
 
                 else if (resposta.StartsWith("ERRO|"))
                 {
+                    aguardandoAudio = false;
                     abrirSeletorAdicionarContato = false;
                     if (aguardandoLista) { aguardandoLista = false; contatoAguardando = null; }
                     if (aguardandoUsuarios) aguardandoUsuarios = false;
@@ -1414,6 +1601,11 @@ namespace ClienteMensageiro
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            if (keyData == Keys.Escape && gravador != null)
+            {
+                FinalizarAudio(false);
+                return true;
+            }
             if (txtBuscaContato.Focused || listaContatos.Focused)
             {
                 if (keyData == Keys.Enter)
@@ -1709,6 +1901,9 @@ namespace ClienteMensageiro
         {
             if (encerrando) return;
             encerrando = true;
+            FinalizarAudio(false);
+            timerAudio.Dispose();
+            PararReproducao();
             if (temporizador != null) temporizador.Stop();
             try { if (canal != null) canal.Enviar("SAIR|" + apelido); } catch { }
             try { (canal as IDisposable)?.Dispose(); } catch { }

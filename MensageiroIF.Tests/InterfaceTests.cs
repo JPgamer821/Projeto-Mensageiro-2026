@@ -47,7 +47,10 @@ namespace MensageiroIF.Tests
                         respostas.Enqueue("OK|PERFIL|" + foto);
                         break;
                     case "LISTAR":
-                        respostas.Enqueue("OK|LISTAR|16:42 - " + campos[2] + ": Oi! Tudo certo com o projeto? [MSGID:aaa]\n16:43 - Demo: Sim, vamos testar as mensagens. [MSGID:bbb]");
+                        respostas.Enqueue("OK|LISTAR|16:42 - " + campos[2] + ": Oi! Tudo certo com o projeto? [MSGID:aaa]\n16:43 - Demo: Sim, vamos testar as mensagens. [MSGID:bbb]\n16:44 - Ana: Mensagem de voz [AUDIO:2] [MSGID:ccc]");
+                        break;
+                    case "ENVIARAUDIO":
+                        respostas.Enqueue("OK|ENVIARAUDIO|Audio registrado.");
                         break;
                     case "ENVIAR":
                         respostas.Enqueue("OK|ENVIAR|Mensagem registrada.");
@@ -132,6 +135,12 @@ namespace MensageiroIF.Tests
                         Chamar(form, "btnEnviar_Click", null, EventArgs.Empty);
                         Assert.IsTrue(canal.Enviados.Exists(c => c.StartsWith("ENVIAR|Demo|Ana|")));
                         Processar(form);
+
+                        Chamar(form, "EnviarAudio", "Ana", AudioTests.CriarWav(2));
+                        Assert.IsTrue(canal.Enviados.Exists(c => c.StartsWith("ENVIARAUDIO|Demo|Ana|")));
+                        Processar(form);
+                        Chamar(form, "SolicitarAudio", "ccc");
+                        Assert.IsTrue(canal.Enviados.Contains("BAIXARAUDIO|Demo|ccc"));
 
                         Chamar(form, "EnviarFoto", foto);
                         Assert.IsTrue(canal.Enviados.Contains("PERFIL|Demo|" + foto));

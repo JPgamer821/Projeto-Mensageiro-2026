@@ -16,7 +16,9 @@ namespace Projeto_Mensageiro___LP2.Comunicacao
         Encaminhar,
         ListarNaoLidas,
         MarcarLida,
-        Perfil
+        Perfil,
+        EnviarAudio,
+        BaixarAudio
     }
 
     public class ComandoProtocolo

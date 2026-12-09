@@ -47,6 +47,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="CanalArquivoCliente.cs" />
+    <Compile Include="GravadorAudio.cs" />
     <Compile Include="Form1.cs">
       <SubType>Form</SubType>
     </Compile>

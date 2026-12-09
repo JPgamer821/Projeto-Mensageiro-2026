@@ -86,3 +86,11 @@ Execute os casos abaixo nos dois canais, além da suíte MSTest. Registre os res
 | Histórico | Abrir configuração > Histórico em tabela | DataGridView mostra hora, autor e conteúdo |
 | Troca de canal | Repetir a conversa escolhendo TCP em vez de pasta compartilhada no login | Mesmos comandos, histórico e interface de aplicação |
 | LINQ | Executar servidor com argumento --relatorios prova | Contagem por remetente, busca pelo termo e histórico cronológico |
+
+## Extensão de áudio
+`MensagemAudio` herda de `MensagemArquivo` (que herda de `Mensagem`), reutilizando o identificador de arquivo e acrescentando duração. `FormatoAudio` valida o WAV PCM. `GravadorAudio` usa a API multimídia do Windows. O repositório mantém o registro AUDIO; o encaminhamento preserva o tipo.
+
+| Comando | Formato | Sucesso | Erros |
+|---|---|---|---|
+| ENVIARAUDIO | ENVIARAUDIO\|origem\|destino\|data\|base64 | OK\|ENVIARAUDIO\|mensagem | AUDIO_INVALIDO, DESTINATARIO_INEXISTENTE, REMETENTE_NAO_CONECTADO |
+| BAIXARAUDIO | BAIXARAUDIO\|apelido\|id | OK\|BAIXARAUDIO\|base64 | SEM_PERMISSAO_PARA_AUDIO, MENSAGEM_NAO_ENCONTRADA, ARQUIVO_NAO_ENCONTRADO |

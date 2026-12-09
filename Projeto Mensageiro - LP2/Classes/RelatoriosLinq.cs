@@ -59,7 +59,8 @@ namespace Projeto_Mensageiro___LP2.Classes
 
             return mensagens
                 .Where(m => m != null)
-                .GroupBy(m => m is MensagemArquivo ? "Arquivo" :
+                .GroupBy(m => m is MensagemAudio ? "Audio" :
+                    m is MensagemArquivo ? "Arquivo" :
                     m is MensagemSistema ? "Sistema" :
                     m is MensagemTexto ? "Texto" : "Outro")
                 .Select(grupo => new TotalPorTipo(grupo.Key, grupo.Count()))

@@ -116,6 +116,36 @@ namespace Projeto_Mensageiro___LP2.Comunicacao
                         DadosArquivo = dadosArquivo
                     };
 
+                case "ENVIARAUDIO":
+                    VerificarQuantidade(campos, 5);
+                    DateTime dataAudio;
+                    if (!DateTime.TryParseExact(campos[3], FormatoData, CultureInfo.InvariantCulture,
+                        DateTimeStyles.RoundtripKind, out dataAudio))
+                        throw new ProtocoloInvalidoException("Data e hora invalidas.");
+                    if (campos[4].Length > 6990508)
+                        throw new ProtocoloInvalidoException("Audio muito grande.");
+                    byte[] audio;
+                    try { audio = Convert.FromBase64String(campos[4]); }
+                    catch (FormatException) { throw new ProtocoloInvalidoException("Audio invalido."); }
+                    return new ComandoProtocolo
+                    {
+                        Tipo = TipoComando.EnviarAudio,
+                        Remetente = ValidarApelido(campos[1]),
+                        Destinatario = ValidarApelido(campos[2]),
+                        DataHora = dataAudio,
+                        NomeArquivo = "audio.wav",
+                        DadosArquivo = audio
+                    };
+
+                case "BAIXARAUDIO":
+                    VerificarQuantidade(campos, 3);
+                    return new ComandoProtocolo
+                    {
+                        Tipo = TipoComando.BaixarAudio,
+                        Apelido = ValidarApelido(campos[1]),
+                        IdMensagem = ValidarIdMensagem(campos[2])
+                    };
+
                 case "LISTAR":
                     if (campos.Length != 2 && campos.Length != 3)
                     {

@@ -122,7 +122,7 @@ namespace ClienteMensageiro
             | System.Windows.Forms.AnchorStyles.Right)));
             this.txtMensagem.Location = new System.Drawing.Point(298, 656);
             this.txtMensagem.Name = "txtMensagem";
-            this.txtMensagem.Size = new System.Drawing.Size(540, 26);
+            this.txtMensagem.Size = new System.Drawing.Size(416, 26);
             this.txtMensagem.TabIndex = 1;
             // 
             // btnEnviar

@@ -36,3 +36,6 @@ O comando mostra a quantidade por remetente, as mensagens que contêm o termo e 
 A suíte MSTest está na solução e pode ser executada pelo Gerenciador de Testes do Visual Studio.
 
 O sistema usa apelidos para identificação, sem senha ou criptografia de transporte. É um projeto didático para ambiente controlado, não um mensageiro destinado ao uso público.
+
+### Mensagens de voz
+Selecione um contato e clique em ÁUDIO para gravar pelo microfone. Clique novamente para enviar; pressione Esc ou clique com o botão direito no botão de áudio para cancelar. A gravação termina automaticamente após cerca de 29 segundos. Use Reproduzir e Parar no balão. O servidor armazena o WAV e entrega o áudio somente a participantes da mensagem pelos dois canais. Requer microfone e saída de áudio no Windows.

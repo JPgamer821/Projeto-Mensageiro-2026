@@ -83,7 +83,11 @@ namespace Projeto_Mensageiro___LP2.Servidor
                         return Enviar(comando);
 
                     case TipoComando.EnviarArquivo:
+                    case TipoComando.EnviarAudio:
                         return EnviarArquivo(comando);
+
+                    case TipoComando.BaixarAudio:
+                        return BaixarAudio(comando);
 
                     case TipoComando.Listar:
                         return Listar(
@@ -235,6 +239,11 @@ namespace Projeto_Mensageiro___LP2.Servidor
             if (comando.DadosArquivo.Length > 5 * 1024 * 1024)
                 return "ERRO|ARQUIVO_MUITO_GRANDE";
 
+            bool ehAudio = comando.Tipo == TipoComando.EnviarAudio;
+            int duracao = 0;
+            if (ehAudio && !ComunicacaoCompartilhada.FormatoAudio.TentarDuracao(comando.DadosArquivo, out duracao))
+                return "ERRO|AUDIO_INVALIDO";
+
             string nomeOriginal = Path.GetFileName(
                 comando.NomeArquivo);
 
@@ -260,14 +269,11 @@ namespace Projeto_Mensageiro___LP2.Servidor
 
                 Console.WriteLine("Arquivo salvo em: " + caminhoCompleto);
 
-                MensagemArquivo mensagem = new MensagemArquivo(
-                    remetente,
-                    destinatario,
-                    comando.Texto,
-                    nomeOriginal,
-                    identificador,
-                    comando.DataHora.Value
-                );
+                MensagemArquivo mensagem = ehAudio
+                    ? (MensagemArquivo)new MensagemAudio(remetente, destinatario,
+                        identificador, duracao, comando.DataHora.Value)
+                    : new MensagemArquivo(remetente, destinatario, comando.Texto,
+                        nomeOriginal, identificador, comando.DataHora.Value);
 
                 historico.Guardar(mensagem);
 
@@ -276,7 +282,7 @@ namespace Projeto_Mensageiro___LP2.Servidor
                     remetente.Apelido
                 );
 
-                return "OK|ENVIARARQUIVO|Arquivo recebido e registrado.";
+                return ehAudio ? "OK|ENVIARAUDIO|Audio registrado." : "OK|ENVIARARQUIVO|Arquivo recebido e registrado.";
             }
             catch (Exception)
             {
@@ -287,6 +293,31 @@ namespace Projeto_Mensageiro___LP2.Servidor
             }
         }
 
+
+        private string BaixarAudio(ComandoProtocolo comando)
+        {
+            Usuario usuario = gerenciador.Buscar(comando.Apelido);
+            if (usuario == null || !usuario.Online) return "ERRO|USUARIO_NAO_CONECTADO";
+            MensagemAudio audio = historico.Listar().OfType<MensagemAudio>()
+                .FirstOrDefault(m => m.Id.Equals(comando.IdMensagem, StringComparison.OrdinalIgnoreCase));
+            if (audio == null) return "ERRO|MENSAGEM_NAO_ENCONTRADA";
+            if (!usuario.Equals(audio.Remetente) && !usuario.Equals(audio.Destinatario))
+                return "ERRO|SEM_PERMISSAO_PARA_AUDIO";
+
+            string nome = audio.IdentificadorArquivo;
+            if (string.IsNullOrEmpty(nome) || Path.GetFileName(nome) != nome ||
+                !nome.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))
+                return "ERRO|AUDIO_INVALIDO";
+            string caminho = Path.Combine(pastaArquivos, nome);
+            if (!File.Exists(caminho)) return "ERRO|ARQUIVO_NAO_ENCONTRADO";
+            if (new FileInfo(caminho).Length > 5 * 1024 * 1024)
+                return "ERRO|AUDIO_INVALIDO";
+            byte[] dados = File.ReadAllBytes(caminho);
+            int duracao;
+            if (!ComunicacaoCompartilhada.FormatoAudio.TentarDuracao(dados, out duracao))
+                return "ERRO|AUDIO_INVALIDO";
+            return "OK|BAIXARAUDIO|" + Convert.ToBase64String(dados);
+        }
 
         private string Listar(string apelido, string contato)
         {
@@ -577,7 +608,13 @@ namespace Projeto_Mensageiro___LP2.Servidor
 
             Mensagem encaminhada;
 
-            if (arquivoOriginal != null)
+            MensagemAudio audioOriginal = original as MensagemAudio;
+            if (audioOriginal != null)
+            {
+                encaminhada = new MensagemAudio(remetente, destinatario,
+                    audioOriginal.IdentificadorArquivo, audioOriginal.DuracaoSegundos, DateTime.Now);
+            }
+            else if (arquivoOriginal != null)
             {
                 encaminhada = new MensagemArquivo(
                     remetente,

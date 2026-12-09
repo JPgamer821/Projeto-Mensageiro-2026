@@ -11,7 +11,9 @@
 
 - `MensageiroIF.Tests/InterfaceTests.cs`: teste de interface em Windows, com canal simulado, busca, troca de conversa, envio, foto e captura.
 
-**Total: 42 métodos de teste.** Execute a suíte no Visual Studio ou confira o resultado no GitHub Actions.
+- `MensageiroIF.Tests/AudioTests.cs`: 5 testes de WAV, roteamento, download autorizado, encaminhamento e persistência.
+
+**Total: 47 métodos de teste.** Execute a suíte no Visual Studio ou confira o resultado no GitHub Actions.
 
 ## Como rodar os testes no Visual Studio
 

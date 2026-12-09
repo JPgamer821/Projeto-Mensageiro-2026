@@ -33,7 +33,16 @@ namespace ClienteMensageiro
         private readonly Dictionary<string, FlowLayoutPanel> conversas =
             new Dictionary<string, FlowLayoutPanel>(StringComparer.OrdinalIgnoreCase);
         private readonly List<string> notificacoesPendentes = new List<string>();
-        private readonly ComboBox cboUsuarios = new ComboBox();
+        private readonly Panel pnlContatos = new Panel();
+        private readonly Label lblContatos = new Label();
+        private readonly Label lblBusca = new Label();
+        private readonly TextBox txtBuscaContato = new TextBox();
+        private readonly ListBox listaContatos = new ListBox();
+        private readonly Label lblContatoAtual = new Label();
+        private readonly Dictionary<string, ContatoItem> usuariosDisponiveis =
+            new Dictionary<string, ContatoItem>(StringComparer.OrdinalIgnoreCase);
+        private bool atualizandoContatos;
+        private DateTime ultimaConsultaUsuarios;
         private readonly Button btnNotificacoes = new Button();
         private readonly Button btnConfiguracoes = new Button();
         private readonly Color[] coresBaloes = new Color[]
@@ -50,23 +59,17 @@ namespace ClienteMensageiro
         public FrmChat(string apelido, ICanalDeComunicacao canal)
         {
             InitializeComponent();
-            btnNovaConversa.Text = "Contatos ▼";
+            btnNovaConversa.Text = "Atualizar contatos";
             this.apelido = apelido;
             this.canal = canal ?? throw new ArgumentNullException(nameof(canal));
 
 
-            cboUsuarios.DropDownStyle = ComboBoxStyle.DropDownList;
-            cboUsuarios.Location = new Point(225, 20);
-            cboUsuarios.Size = new Size(190, 30);
-            cboUsuarios.Visible = false;
-            cboUsuarios.SelectedIndexChanged += CboUsuarios_SelectedIndexChanged;
-            Controls.Add(cboUsuarios);
-
+            MontarBarraContatos();
 
             btnNotificacoes.Text = "●";
             btnNotificacoes.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
             btnNotificacoes.Size = new Size(42, 34);
-            btnNotificacoes.Location = new Point(pnlTitulo.Width - 150,11);
+            btnNotificacoes.Location = new Point(pnlTitulo.Width - 237,25);
             btnNotificacoes.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnNotificacoes.Visible = false;
             btnNotificacoes.Enabled = false;
@@ -127,6 +130,7 @@ namespace ClienteMensageiro
             try
             {
                 aguardandoUsuarios = true;
+                ultimaConsultaUsuarios = DateTime.Now;
                 canal.Enviar("USUARIOS|" + apelido);
                 canal.Enviar("NAOLIDAS|" + apelido);
             }
@@ -225,35 +229,182 @@ namespace ClienteMensageiro
                 if (!string.IsNullOrWhiteSpace(contato)) CriarConversa(contato.Trim(), false);
         }
 
+        private void MontarBarraContatos()
+        {
+            pnlContatos.Location = new Point(16, 98);
+            pnlContatos.Size = new Size(270, 586);
+            pnlContatos.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
+            pnlContatos.BackColor = Color.White;
+
+            lblContatos.Text = "Conversas";
+            lblContatos.Font = new Font("Segoe UI", 14F, FontStyle.Bold);
+            lblContatos.ForeColor = Color.FromArgb(45, 45, 45);
+            lblContatos.Location = new Point(12, 12);
+            lblContatos.Size = new Size(246, 32);
+
+            lblBusca.Text = "Buscar contato";
+            lblBusca.Font = new Font("Segoe UI", 9F);
+            lblBusca.ForeColor = Color.DimGray;
+            lblBusca.Location = new Point(12, 48);
+            lblBusca.Size = new Size(246, 20);
+
+            txtBuscaContato.Location = new Point(12, 70);
+            txtBuscaContato.Size = new Size(246, 26);
+            txtBuscaContato.Font = new Font("Segoe UI", 10F);
+            txtBuscaContato.TextChanged += (s, e) => AtualizarBarraContatos();
+
+            listaContatos.Location = new Point(0, 110);
+            listaContatos.Size = new Size(270, 476);
+            listaContatos.Anchor = AnchorStyles.Top | AnchorStyles.Bottom |
+                AnchorStyles.Left | AnchorStyles.Right;
+            listaContatos.BorderStyle = BorderStyle.None;
+            listaContatos.DrawMode = DrawMode.OwnerDrawFixed;
+            listaContatos.ItemHeight = 68;
+            listaContatos.IntegralHeight = false;
+            listaContatos.BackColor = Color.White;
+            listaContatos.DrawItem += DesenharContato;
+            listaContatos.SelectedIndexChanged += (s, e) =>
+            {
+                if (atualizandoContatos) return;
+                ContatoItem item = listaContatos.SelectedItem as ContatoItem;
+                if (item != null)
+                {
+                    AbrirConversa(item.Apelido);
+                    AtualizarBarraContatos();
+                }
+            };
+
+            pnlContatos.Controls.Add(lblContatos);
+            pnlContatos.Controls.Add(lblBusca);
+            pnlContatos.Controls.Add(txtBuscaContato);
+            pnlContatos.Controls.Add(listaContatos);
+            Controls.Add(pnlContatos);
+
+            lblContatoAtual.Location = new Point(298, 98);
+            lblContatoAtual.Size = new Size(786, 32);
+            lblContatoAtual.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            lblContatoAtual.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
+            lblContatoAtual.Padding = new Padding(10, 0, 0, 0);
+            lblContatoAtual.TextAlign = ContentAlignment.MiddleLeft;
+            lblContatoAtual.Text = "Selecione um contato";
+            Controls.Add(lblContatoAtual);
+        }
+
+        private void AtualizarBarraContatos()
+        {
+            string selecionado = ObterContatoSelecionado();
+            string filtro = txtBuscaContato.Text.Trim();
+
+            var nomes = usuariosDisponiveis.Keys.Concat(conversas.Keys)
+                .Concat(notificacoesPendentes)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Where(n => !string.Equals(n, apelido, StringComparison.OrdinalIgnoreCase))
+                .Where(n => n.IndexOf(filtro, StringComparison.OrdinalIgnoreCase) >= 0)
+                .OrderByDescending(n => notificacoesPendentes.Contains(n, StringComparer.OrdinalIgnoreCase))
+                .ThenBy(n => n, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            atualizandoContatos = true;
+            int topo = listaContatos.TopIndex;
+            listaContatos.BeginUpdate();
+            try
+            {
+                listaContatos.Items.Clear();
+                foreach (string nome in nomes)
+                {
+                    ContatoItem item;
+                    if (!usuariosDisponiveis.TryGetValue(nome, out item))
+                        item = new ContatoItem { Apelido = nome };
+
+                    int indice = listaContatos.Items.Add(item);
+                    if (string.Equals(nome, selecionado, StringComparison.OrdinalIgnoreCase))
+                        listaContatos.SelectedIndex = indice;
+                }
+                if (listaContatos.Items.Count > 0)
+                    listaContatos.TopIndex = Math.Max(0, Math.Min(topo, listaContatos.Items.Count - 1));
+            }
+            finally
+            {
+                listaContatos.EndUpdate();
+                atualizandoContatos = false;
+            }
+
+            ContatoItem atual;
+            lblContatoAtual.Text = selecionado == null ? "Selecione um contato" :
+                selecionado + (usuariosDisponiveis.TryGetValue(selecionado, out atual)
+                    ? (atual.Online ? "  •  Online" : "  •  Offline") : "");
+        }
+
+        private void DesenharContato(object sender, DrawItemEventArgs e)
+        {
+            if (e.Index < 0 || e.Index >= listaContatos.Items.Count) return;
+            ContatoItem item = (ContatoItem)listaContatos.Items[e.Index];
+            Rectangle area = e.Bounds;
+            bool selecionado = string.Equals(item.Apelido, ObterContatoSelecionado(),
+                StringComparison.OrdinalIgnoreCase);
+            bool naoLida = notificacoesPendentes.Contains(item.Apelido,
+                StringComparer.OrdinalIgnoreCase);
+
+            using (var fundo = new SolidBrush(selecionado ? coresBaloes[indiceCor] : Color.White))
+                e.Graphics.FillRectangle(fundo, area);
+
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            Rectangle avatar = new Rectangle(area.Left + 12, area.Top + 12, 44, 44);
+            using (var pincel = new SolidBrush(selecionado ? Color.White : coresBaloes[indiceCor]))
+                e.Graphics.FillEllipse(pincel, avatar);
+
+            using (var fonte = new Font("Segoe UI", 14F, FontStyle.Bold))
+                TextRenderer.DrawText(e.Graphics, item.Apelido.Substring(0, 1).ToUpperInvariant(),
+                    fonte, avatar, Color.FromArgb(45, 45, 45),
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+
+            Rectangle status = new Rectangle(avatar.Right - 10, avatar.Bottom - 10, 11, 11);
+            using (var pincel = new SolidBrush(item.Online ? Color.SeaGreen : Color.Silver))
+                e.Graphics.FillEllipse(pincel, status);
+
+            using (var fonte = new Font("Segoe UI", 10F, FontStyle.Bold))
+                TextRenderer.DrawText(e.Graphics, item.Apelido, fonte,
+                    new Rectangle(area.Left + 68, area.Top + 11, area.Width - 100, 24),
+                    Color.FromArgb(35, 35, 35), TextFormatFlags.EndEllipsis |
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+
+            using (var fonte = new Font("Segoe UI", 9F))
+                TextRenderer.DrawText(e.Graphics, naoLida ? "Nova mensagem" :
+                    (item.Online ? "Online" : "Offline"), fonte,
+                    new Rectangle(area.Left + 68, area.Top + 36, area.Width - 100, 20),
+                    naoLida ? Color.SeaGreen : Color.DimGray, TextFormatFlags.EndEllipsis |
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+
+            if (naoLida)
+            {
+                using (var pincel = new SolidBrush(Color.SeaGreen))
+                    e.Graphics.FillEllipse(pincel, area.Right - 25, area.Top + 27, 12, 12);
+            }
+
+            using (var linha = new Pen(Color.FromArgb(235, 235, 235)))
+                e.Graphics.DrawLine(linha, area.Left + 68, area.Bottom - 1,
+                    area.Right - 10, area.Bottom - 1);
+        }
+
         private void btnNovaConversa_Click(object sender, EventArgs e)
         {
-            if (cboUsuarios.Visible)
-            {
-                cboUsuarios.Visible = false;
-                return;
-            }
-            cboUsuarios.Items.Clear();
-            cboUsuarios.Text = "Carregando usuários...";
-            cboUsuarios.Visible = true;
+            ConsultarUsuarios();
+            txtBuscaContato.Focus();
+        }
+
+        private void ConsultarUsuarios()
+        {
             if (aguardandoUsuarios) return;
             try
             {
                 canal.Enviar("USUARIOS|" + apelido);
                 aguardandoUsuarios = true;
+                ultimaConsultaUsuarios = DateTime.Now;
             }
             catch (Exception erro)
             {
-                cboUsuarios.Visible = false;
                 MessageBox.Show("Não foi possível consultar os usuários: " + erro.Message);
             }
-        }
-
-        private void CboUsuarios_SelectedIndexChanged(object sender, EventArgs e)
-        {
-            ContatoItem item = cboUsuarios.SelectedItem as ContatoItem;
-            if (item == null) return;
-            AbrirConversa(item.Apelido);
-            cboUsuarios.Visible = false;
         }
 
         private void AbrirConversa(string contato)
@@ -293,6 +444,8 @@ namespace ClienteMensageiro
 
             // Outros controles.
             btnNovaConversa.BackColor = corFundo;
+            lblContatoAtual.BackColor = corFundo;
+            listaContatos.Invalidate();
             txtMensagem.BackColor = corFundo;
             btnEnviar.BackColor = cor;
             btnAnexar.BackColor = corFundo;
@@ -334,6 +487,7 @@ namespace ClienteMensageiro
             tabConversas.TabPages.Add(pagina);
             tabConversas.SelectedTab = pagina;
             if (salvar) SalvarContatos();
+            AtualizarBarraContatos();
             SolicitarLista();
         }
 
@@ -378,6 +532,7 @@ namespace ClienteMensageiro
             if (contato != null)
                 MarcarContatoLido(contato);
 
+            AtualizarBarraContatos();
             SolicitarLista();
         }
 
@@ -475,7 +630,7 @@ namespace ClienteMensageiro
                 Padding = new Padding(9),
                 Width = Math.Min(
                     650,
-                    Math.Max(220, painel.ClientSize.Width - 90)),
+                    Math.Max(220, (int)(painel.ClientSize.Width * 0.72))),
                 AutoSize = false
             };
 
@@ -782,6 +937,21 @@ namespace ClienteMensageiro
                     bool minha = balao.Controls.Count > 0 &&
                                  balao.Controls[0].Text == "Você";
 
+                    balao.Width = Math.Min(650, Math.Max(220,
+                        (int)(painel.ClientSize.Width * 0.72)));
+                    RichTextBox corpo = balao.Controls.OfType<RichTextBox>().FirstOrDefault();
+                    Label hora = balao.Controls.OfType<Label>().LastOrDefault();
+                    if (corpo != null && hora != null)
+                    {
+                        corpo.Width = balao.Width - 16;
+                        Size medida = TextRenderer.MeasureText(corpo.Text + " ",
+                            corpo.Font, new Size(corpo.Width - 8, 1000),
+                            TextFormatFlags.WordBreak);
+                        corpo.Height = Math.Max(24, medida.Height + 8);
+                        hora.Top = corpo.Bottom + 2;
+                        balao.Height = hora.Bottom + 7;
+                        linha.Height = balao.Height + 4;
+                    }
                     balao.Left = minha
                         ? Math.Max(0, linha.Width - balao.Width)
                         : 0;
@@ -864,6 +1034,13 @@ namespace ClienteMensageiro
                     ultimaConsulta = DateTime.Now;
                     canal.Enviar("NAOLIDAS|" + apelido);
                     if (!aguardandoLista) SolicitarLista();
+                }
+
+                if ((DateTime.Now - ultimaConsultaUsuarios).TotalSeconds >= 5)
+                {
+                    if (aguardandoUsuarios && !abrirSeletorAdicionarContato)
+                        aguardandoUsuarios = false;
+                    ConsultarUsuarios();
                 }
 
                 string resposta = canal.Receber();
@@ -1009,6 +1186,11 @@ namespace ClienteMensageiro
                         }
                     }
 
+                    usuariosDisponiveis.Clear();
+                    foreach (ContatoItem usuario in usuarios)
+                        usuariosDisponiveis[usuario.Apelido] = usuario;
+                    AtualizarBarraContatos();
+
                     if (abrirSeletorAdicionarContato)
                     {
                         abrirSeletorAdicionarContato = false;
@@ -1061,27 +1243,13 @@ namespace ClienteMensageiro
                         return;
                     }
 
-                    cboUsuarios.Items.Clear();
-
-                    foreach (ContatoItem usuario in usuarios)
-                        cboUsuarios.Items.Add(usuario);
-
-                    if (cboUsuarios.Items.Count == 0)
-                    {
-                        cboUsuarios.Text = "Nenhum usuário cadastrado";
-                    }
-                    else
-                    {
-                        cboUsuarios.SelectedIndex = -1;
-                        cboUsuarios.DroppedDown = true;
-                    }
                 }
 
                 else if (resposta.StartsWith("ERRO|"))
                 {
                     abrirSeletorAdicionarContato = false;
                     if (aguardandoLista) { aguardandoLista = false; contatoAguardando = null; }
-                    if (aguardandoUsuarios) { aguardandoUsuarios = false; cboUsuarios.Visible = false; }
+                    if (aguardandoUsuarios) aguardandoUsuarios = false;
                     if (aguardandoAdicionarContato)
                     {
                         aguardandoAdicionarContato = false;
@@ -1165,6 +1333,7 @@ namespace ClienteMensageiro
             btnNotificacoes.Text = "● " + quantidade;
 
             btnNotificacoes.TextAlign = ContentAlignment.MiddleCenter;
+            AtualizarBarraContatos();
         }
 
         private void BtnNotificacoes_Click(object sender, EventArgs e)

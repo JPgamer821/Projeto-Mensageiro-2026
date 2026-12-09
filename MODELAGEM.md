@@ -29,7 +29,7 @@ Referência do código atual. A documentação abaixo descreve as classes e o pr
 | GerenciadorConexoesTcp | infraestrutura | Atende conexões, associa sessões e envia notificações | ConexaoTcp: transporte; ServidorMensageiro: processamento |
 | ConfiguracaoCanal | infraestrutura | Lê endereço e pasta compartilhada | Variáveis de ambiente: configuração |
 | FrmLogin | apresentação | Lê apelido, escolhe canal e solicita login | ICanalDeComunicacao: envia e recebe; FrmChat: abre o chat |
-| FrmChat | apresentação | Exibe conversas, mensagens, notificações e tabela de histórico; solicita operações | ICanalDeComunicacao: envia comandos e recebe respostas |
+| FrmChat | apresentação | Exibe lista lateral de contatos com busca, conversas, mensagens, notificações e tabela de histórico; solicita operações | ICanalDeComunicacao: envia comandos e recebe respostas |
 
 ## Relacionamentos
 

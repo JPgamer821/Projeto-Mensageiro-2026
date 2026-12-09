@@ -8,7 +8,7 @@ Projeto de mensagens do IFSP, desenvolvido em C# com .NET Framework 4.7.2.
 2. Inicie o projeto `Projeto Mensageiro - LP2` (console do servidor).
 3. Abra o projeto `ClienteMensageiro` em duas ou três instâncias.
 4. Selecione **Pasta compartilhada** ou **TCP** na tela de login e entre com apelidos diferentes.
-5. Abra uma conversa em Contatos. Envie texto e anexo, confira o histórico e teste a opção Histórico em tabela no menu de configuração.
+5. Selecione um contato na lista lateral ou use a busca. Envie texto e anexo, confira o histórico e teste a opção Histórico em tabela no menu de configuração.
 6. Feche o cliente para sair. Ao iniciar novamente com o mesmo apelido, o histórico permanece disponível.
 
 O canal é escolhido no login, sem alterar o código do formulário, do protocolo ou do domínio. O servidor aceita ambos os canais.

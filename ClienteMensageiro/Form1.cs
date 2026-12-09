@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Drawing;
 using System.Windows.Forms;
 using ComunicacaoCompartilhada;
 
@@ -19,14 +20,107 @@ namespace ClienteMensageiro
             cboCanal.DropDownStyle = ComboBoxStyle.DropDownList;
             cboCanal.Items.AddRange(new object[] { "Pasta compartilhada", "TCP" });
             cboCanal.SelectedIndex = 0;
-            cboCanal.Location = new System.Drawing.Point(41, 67);
-            cboCanal.Size = new System.Drawing.Size(306, 28);
-            Controls.Add(cboCanal);
+            MontarVisual();
 
             temporizador = new Timer();
             temporizador.Interval = 300;
             temporizador.Tick += Temporizador_Tick;
             FormClosed += (s, e) => { temporizador.Dispose(); LiberarCanal(); };
+        }
+
+        private void MontarVisual()
+        {
+            Color azul = Color.FromArgb(29, 161, 242);
+            Color texto = Color.FromArgb(29, 49, 65);
+            BackColor = Color.FromArgb(210, 238, 255);
+            ClientSize = new Size(520, 510);
+            Font = new Font("Segoe UI", 10F);
+
+            var topo = new Panel { Dock = DockStyle.Top, Height = 62, BackColor = azul };
+            var marca = new Label
+            {
+                Text = "Mensageiro IF", Font = new Font("Segoe UI", 16F, FontStyle.Bold),
+                ForeColor = Color.White, Location = new Point(24, 14), AutoSize = true
+            };
+            topo.Controls.Add(marca);
+            Controls.Add(topo);
+
+            var cartao = new Panel
+            {
+                Location = new Point(34, 82), Size = new Size(452, 400),
+                BackColor = Color.White
+            };
+            Controls.Add(cartao);
+            var icone = new Label
+            {
+                Location = new Point(192, 16), Size = new Size(68, 52),
+                Text = "...", TextAlign = ContentAlignment.MiddleCenter,
+                BackColor = Color.FromArgb(210, 238, 255), ForeColor = Color.FromArgb(0, 112, 184),
+                Font = new Font("Segoe UI", 25F, FontStyle.Bold)
+            };
+            cartao.Controls.Add(icone);
+            lblTitulo.AutoSize = false;
+            lblTitulo.Text = "Bem-vindo!";
+            lblTitulo.Font = new Font("Segoe UI", 21F, FontStyle.Bold);
+            lblTitulo.ForeColor = texto;
+            lblTitulo.Location = new Point(20, 72);
+            lblTitulo.Size = new Size(412, 40);
+            lblTitulo.TextAlign = ContentAlignment.MiddleCenter;
+            cartao.Controls.Add(lblTitulo);
+
+            var subtitulo = new Label
+            {
+                Text = "Entre para começar a conversar", ForeColor = Color.DimGray,
+                Location = new Point(20, 116), Size = new Size(412, 26),
+                TextAlign = ContentAlignment.MiddleCenter
+            };
+            cartao.Controls.Add(subtitulo);
+
+            lblApelido.Text = "Apelido";
+            lblApelido.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            lblApelido.ForeColor = texto;
+            lblApelido.Location = new Point(30, 158);
+            cartao.Controls.Add(lblApelido);
+            txtApelido.Font = new Font("Segoe UI", 12F);
+            txtApelido.Location = new Point(30, 184);
+            txtApelido.Size = new Size(392, 30);
+            txtApelido.TabIndex = 0;
+            cartao.Controls.Add(txtApelido);
+
+            var lblCanal = new Label
+            {
+                Text = "Canal de comunicação", AutoSize = true, ForeColor = texto,
+                Font = new Font("Segoe UI", 10F, FontStyle.Bold),
+                Location = new Point(30, 226)
+            };
+            cartao.Controls.Add(lblCanal);
+            cboCanal.Font = new Font("Segoe UI", 11F);
+            cboCanal.Location = new Point(30, 252);
+            cboCanal.Size = new Size(392, 30);
+            cboCanal.TabIndex = 1;
+            cartao.Controls.Add(cboCanal);
+
+            btnEntrar.Location = new Point(30, 305);
+            btnEntrar.Size = new Size(392, 48);
+            btnEntrar.BackColor = Color.FromArgb(0, 112, 184);
+            btnEntrar.ForeColor = Color.White;
+            btnEntrar.FlatStyle = FlatStyle.Flat;
+            btnEntrar.FlatAppearance.BorderSize = 0;
+            btnEntrar.Font = new Font("Segoe UI", 13F, FontStyle.Bold);
+            btnEntrar.Cursor = Cursors.Hand;
+            btnEntrar.TabIndex = 2;
+            cartao.Controls.Add(btnEntrar);
+            AcceptButton = btnEntrar;
+
+            var rodape = new Label
+            {
+                Text = "Projeto didático  |  IFSP Cubatão",
+                ForeColor = Color.DimGray, Location = new Point(20, 365),
+                Size = new Size(412, 25), TextAlign = ContentAlignment.MiddleCenter,
+                Font = new Font("Segoe UI", 9F)
+            };
+            cartao.Controls.Add(rodape);
+            ActiveControl = txtApelido;
         }
 
         private void FrmLogin_Load(object sender, EventArgs e) { }
@@ -50,6 +144,7 @@ namespace ClienteMensageiro
                     canal = new CanalArquivoCliente(ConfiguracaoCanal.PastaCompartilhada);
 
                 canal.Enviar("LOGIN|" + apelido);
+                btnEntrar.Text = "Conectando...";
                 btnEntrar.Enabled = false;
                 txtApelido.Enabled = false;
                 cboCanal.Enabled = false;
@@ -101,6 +196,7 @@ namespace ClienteMensageiro
         {
             temporizador.Stop();
             LiberarCanal();
+            btnEntrar.Text = "Entrar";
             btnEntrar.Enabled = true;
             txtApelido.Enabled = true;
             cboCanal.Enabled = true;

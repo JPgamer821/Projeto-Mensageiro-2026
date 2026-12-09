@@ -103,6 +103,54 @@ namespace MensageiroIF.Tests
         }
 
         [TestMethod]
+        public void Login_ExibeOsDoisCanaisECaptura()
+        {
+            Exception falha = null;
+            var thread = new Thread(() =>
+            {
+                try
+                {
+                    using (var form = new FrmLogin())
+                    {
+                        form.Show();
+                        Application.DoEvents();
+                        var seletor = (ComboBox)typeof(FrmLogin).GetField("cboCanal",
+                            BindingFlags.Instance | BindingFlags.NonPublic).GetValue(form);
+                        Assert.AreEqual("Pasta compartilhada", seletor.Items[0].ToString());
+                        Assert.AreEqual("TCP", seletor.Items[1].ToString());
+                        Assert.AreEqual(0, seletor.SelectedIndex);
+                        seletor.SelectedIndex = 1;
+                        Assert.AreEqual("TCP", seletor.Text);
+
+                        var campo = (TextBox)typeof(FrmLogin).GetField("txtApelido",
+                            BindingFlags.Instance | BindingFlags.NonPublic).GetValue(form);
+                        campo.Text = "Demo";
+                        string pasta = Environment.GetEnvironmentVariable("MENSAGEIRO_CAPTURA");
+                        if (!string.IsNullOrWhiteSpace(pasta))
+                        {
+                            Directory.CreateDirectory(pasta);
+                            using (var bitmap = new Bitmap(form.ClientSize.Width, form.ClientSize.Height))
+                            {
+                                form.DrawToBitmap(bitmap, new Rectangle(Point.Empty, form.ClientSize));
+                                bitmap.Save(Path.Combine(pasta, "login_tcp.png"), ImageFormat.Png);
+                                seletor.SelectedIndex = 0;
+                                form.DrawToBitmap(bitmap, new Rectangle(Point.Empty, form.ClientSize));
+                                bitmap.Save(Path.Combine(pasta, "login_pasta.png"), ImageFormat.Png);
+                            }
+                        }
+                        form.Close();
+                    }
+                }
+                catch (Exception erro) { falha = erro; }
+            });
+            thread.IsBackground = true;
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            Assert.IsTrue(thread.Join(30000), "A tela de login não concluiu o teste.");
+            if (falha != null) Assert.Fail(falha.ToString());
+        }
+
+        [TestMethod]
         public void Chat_ContatosBuscaEnvioEFoto()
         {
             Exception falha = null;

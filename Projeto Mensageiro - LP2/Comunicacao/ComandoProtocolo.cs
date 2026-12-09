@@ -13,7 +13,9 @@ namespace Projeto_Mensageiro___LP2.Comunicacao
         ListarUsuarios,
         AdicionarContato,
         Excluir,
-        Encaminhar
+        Encaminhar,
+        ListarNaoLidas,
+        MarcarLida
     }
 
     public class ComandoProtocolo

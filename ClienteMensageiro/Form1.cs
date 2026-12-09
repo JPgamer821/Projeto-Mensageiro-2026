@@ -1,97 +1,114 @@
-﻿
 using System;
 using System.IO;
 using System.Windows.Forms;
+using ComunicacaoCompartilhada;
 
 namespace ClienteMensageiro
 {
     public partial class FrmLogin : Form
     {
-        private CanalArquivoCliente entrada;
-        private CanalArquivoCliente saida;
-        private Timer temporizador;
+        private ICanalDeComunicacao canal;
+        private readonly Timer temporizador;
+        private readonly ComboBox cboCanal = new ComboBox();
+        private DateTime inicioLogin;
 
         public FrmLogin()
         {
             InitializeComponent();
 
-            string pasta = Path.Combine(
-                Environment.GetFolderPath(
-                    Environment.SpecialFolder.LocalApplicationData),
-                "MensageiroCompartilhado"
-            );
-
-            Directory.CreateDirectory(pasta);
-
-            entrada = new CanalArquivoCliente(
-                Path.Combine(pasta, "entrada.txt")
-            );
+            cboCanal.DropDownStyle = ComboBoxStyle.DropDownList;
+            cboCanal.Items.AddRange(new object[] { "Pasta compartilhada", "TCP" });
+            cboCanal.SelectedIndex = 0;
+            cboCanal.Location = new System.Drawing.Point(41, 67);
+            cboCanal.Size = new System.Drawing.Size(306, 28);
+            Controls.Add(cboCanal);
 
             temporizador = new Timer();
             temporizador.Interval = 300;
             temporizador.Tick += Temporizador_Tick;
+            FormClosed += (s, e) => { temporizador.Dispose(); LiberarCanal(); };
         }
 
-        private void FrmLogin_Load(object sender, EventArgs e)
-        {
-        }
+        private void FrmLogin_Load(object sender, EventArgs e) { }
 
         private void btnEntrar_Click(object sender, EventArgs e)
         {
             string apelido = txtApelido.Text.Trim();
-
-            if (string.IsNullOrWhiteSpace(apelido))
+            if (string.IsNullOrWhiteSpace(apelido) || apelido.Contains("|") ||
+                apelido.Contains("%") || apelido.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             {
-                MessageBox.Show("Digite seu apelido.");
+                MessageBox.Show("Digite um apelido válido.");
                 return;
             }
 
-            string pasta = Path.Combine(
-                Environment.GetFolderPath(
-                    Environment.SpecialFolder.LocalApplicationData),
-                "MensageiroCompartilhado"
-            );
+            try
+            {
+                LiberarCanal();
+                if (cboCanal.SelectedIndex == 1)
+                    canal = new CanalTcpCliente(ConfiguracaoCanal.EnderecoServidor, 5000);
+                else
+                    canal = new CanalArquivoCliente(ConfiguracaoCanal.PastaCompartilhada);
 
-            string caminhoSaida = Path.Combine(
-                pasta, "saida_" + apelido + ".txt"
-            );
-
-
-            File.WriteAllText(caminhoSaida, "");
-
-            saida = new CanalArquivoCliente(caminhoSaida);
-
-            entrada.Enviar("LOGIN|" + apelido);
-
-            btnEntrar.Enabled = false;
-            temporizador.Start();
+                canal.Enviar("LOGIN|" + apelido);
+                btnEntrar.Enabled = false;
+                txtApelido.Enabled = false;
+                cboCanal.Enabled = false;
+                inicioLogin = DateTime.Now;
+                temporizador.Start();
+            }
+            catch (Exception erro)
+            {
+                FalhaLogin("Não foi possível conectar: " + erro.Message);
+            }
         }
 
         private void Temporizador_Tick(object sender, EventArgs e)
         {
-            string resposta = saida.Receber();
+            try
+            {
+                string resposta = canal.Receber();
+                if (resposta == null)
+                {
+                    if ((DateTime.Now - inicioLogin).TotalSeconds > 10)
+                        FalhaLogin("O servidor não respondeu.");
+                    return;
+                }
 
-            if (resposta == null)
-                return;
+                temporizador.Stop();
+                if (!resposta.StartsWith("OK|LOGIN|"))
+                {
+                    FalhaLogin(resposta);
+                    return;
+                }
 
+                string apelido = resposta.Substring("OK|LOGIN|".Length);
+                FrmChat chat = new FrmChat(apelido, canal);
+                canal = null;
+                Hide();
+                using (chat) chat.ShowDialog();
+                Close();
+            }
+            catch (Exception erro)
+            {
+                FalhaLogin("Erro no login: " + erro.Message);
+            }
+        }
+
+        private void FalhaLogin(string mensagem)
+        {
             temporizador.Stop();
-
+            LiberarCanal();
             btnEntrar.Enabled = true;
+            txtApelido.Enabled = true;
+            cboCanal.Enabled = true;
+            MessageBox.Show(mensagem, "Erro no login");
+        }
 
-            if (resposta.StartsWith("OK|LOGIN|"))
-            {
-                string apelido = txtApelido.Text.Trim();
-
-                FrmChat chat = new FrmChat(apelido);
-
-                this.Hide();
-                chat.ShowDialog();
-                this.Close();
-            }
-            else
-            {
-                MessageBox.Show(resposta, "Erro no login");
-            }
+        private void LiberarCanal()
+        {
+            IDisposable recurso = canal as IDisposable;
+            if (recurso != null) recurso.Dispose();
+            canal = null;
         }
     }
 }

@@ -1,7 +1,9 @@
-﻿
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using System.Threading;
+using ComunicacaoCompartilhada;
 using Projeto_Mensageiro___LP2.Classes;
 using Projeto_Mensageiro___LP2.Servidor;
 using Projeto_Mensageiro___LP2.Comunicacao;
@@ -12,165 +14,100 @@ namespace Projeto_Mensageiro___LP2
     {
         static void Main(string[] args)
         {
-            GerenciadorDeUsuarios gerenciador =
-                new GerenciadorDeUsuarios();
-
-            RepositorioEmArquivo repositorio =
-                new RepositorioEmArquivo("historico.txt");
-
-            ServicoDeHistorico historico =
-                new ServicoDeHistorico(repositorio);
-
-            ServidorMensageiro servidor =
-                new ServidorMensageiro(gerenciador, historico);
-            GerenciadorConexoesTcp gerenciadorTcp =
-                new GerenciadorConexoesTcp(servidor, 5000);
-
-            gerenciadorTcp.Iniciar();
-            string pasta = Path.Combine(
-                Environment.GetFolderPath(
-                    Environment.SpecialFolder.LocalApplicationData),
-                "MensageiroCompartilhado"
-            );
-
+            string pasta = ConfiguracaoCanal.PastaCompartilhada;
             Directory.CreateDirectory(pasta);
+            var gerenciador = new GerenciadorDeUsuarios(Path.Combine(pasta, "usuarios.txt"));
+            var repositorio = new RepositorioEmArquivo("historico.txt");
+            var historico = new ServicoDeHistorico(repositorio);
+            var servidor = new ServidorMensageiro(gerenciador, historico, pasta);
+            var gerenciadorTcp = new GerenciadorConexoesTcp(servidor, 5000);
+            var sessoes = new Dictionary<string, string>();
+            var entrada = new CanalArquivo(Path.Combine(pasta, "entrada.txt"));
 
-            CanalArquivo entrada = new CanalArquivo(
-                Path.Combine(pasta, "entrada.txt")
-            );
-
-            Console.WriteLine("=== SERVIDOR MENSAGEIRO ===");
-            Console.WriteLine("Aguardando comandos...");
-
-            while (true)
+            try { gerenciadorTcp.Iniciar(); }
+            catch (System.Net.Sockets.SocketException erro)
             {
-                string comando = entrada.Receber();
-
-                if (comando == null)
-                {
-                    Thread.Sleep(200);
-                    continue;
-                }
-
-                if (string.Equals(comando, "FIM",
-                    StringComparison.OrdinalIgnoreCase))
-                    break;
-
-                if (comando.StartsWith(
-                    "ENVIARARQUIVO|",
-                    StringComparison.OrdinalIgnoreCase))
-                {
-                    string[] dados = comando.Split('|');
-
-                    string nome = dados.Length >= 6
-                        ? AnalisadorProtocolo.DecodificarTexto(dados[5])
-                        : "arquivo";
-
-                    Console.WriteLine(
-                        "Recebido: ENVIARARQUIVO | Anexo: " + nome
-                    );
-                }
-                else
-                {
-                    Console.WriteLine("Recebido: " + comando);
-                }
-
-                string resposta = servidor.Processar(comando);
-
-                string[] campos = comando.Split('|');
-
-                if (campos.Length < 2)
-                    continue;
-
-                string apelido = campos[1].Trim();
-
-                if (string.IsNullOrWhiteSpace(apelido))
-                    continue;
-
-                EnviarParaUsuario(
-                    pasta,
-                    apelido,
-                    resposta
-                );
-
-                bool mensagemRegistrada =
-                    resposta.StartsWith("OK|ENVIAR|") ||
-                    resposta.StartsWith("OK|ENVIARARQUIVO|");
-
-                if (mensagemRegistrada && campos.Length >= 3)
-                {
-                    string remetente = campos[1].Trim();
-                    string destinatario = campos[2].Trim();
-
-                    Usuario usuarioDestino =
-                        gerenciador.Buscar(destinatario);
-
-                    if (usuarioDestino != null && usuarioDestino.Online)
-                    {
-                        EnviarParaUsuario(
-                            pasta,
-                            destinatario,
-                            "NOVA_MENSAGEM"
-                        );
-
-                        Console.WriteLine(
-                            "Notificação enviada para: " + destinatario);
-                    }
-                    else
-                    {
-                        Console.WriteLine(
-                            "Mensagem armazenada para usuário offline: " +
-                            destinatario);
-                    }
-
-                    if (!remetente.Equals(
-                        destinatario,
-                        StringComparison.OrdinalIgnoreCase))
-                    {
-                        EnviarParaUsuario(
-                            pasta,
-                            destinatario,
-                            "NOVA_MENSAGEM"
-                        );
-                    }
-
-                    Console.WriteLine(
-                        "Notificação enviada para: " +
-                        destinatario
-                    );
-                }
-
-                Console.WriteLine("Resposta: " + resposta);
-                Console.WriteLine();
+                Console.WriteLine("TCP indisponível: " + erro.Message);
             }
 
-            gerenciadorTcp.Encerrar();
+            Console.WriteLine("=== SERVIDOR MENSAGEIRO ===");
+            Console.WriteLine("Pasta compartilhada: " + pasta);
+            Console.WriteLine("Aguardando comandos...");
 
-            Console.WriteLine("Servidor encerrado.");
-            Console.ReadLine();
-        }
+            try
+            {
+                while (true)
+                {
+                    try
+                    {
+                        string linha = entrada.Receber();
+                        if (linha == null)
+                        {
+                            Thread.Sleep(200);
+                            continue;
+                        }
 
-        private static void EnviarParaUsuario(
-            string pasta,
-            string apelido,
-            string mensagem)
-        {
-            string nomeArquivo = "saida_" + apelido + ".txt";
+                        if (linha.Equals("FIM", StringComparison.OrdinalIgnoreCase)) break;
 
-            string caminhoResposta = Path.Combine(
-                pasta,
-                nomeArquivo
-            );
+                        string sessao = null;
+                        string comando = linha;
+                        if (linha.StartsWith("SESSAO|"))
+                        {
+                            string[] partes = linha.Split(new[] { '|' }, 3);
+                            Guid id;
+                            if (partes.Length != 3 || !Guid.TryParseExact(partes[1], "N", out id))
+                                continue;
+                            sessao = id.ToString("N");
+                            comando = partes[2];
+                        }
 
-            CanalArquivo saida =
-                new CanalArquivo(caminhoResposta);
+                        string[] campos = comando.Split('|');
+                        string apelido = campos.Length > 1 ? campos[1] : "";
+                        string resposta;
 
-            mensagem = mensagem
-                .Replace("\r\n", "\\n")
-                .Replace("\n", "\\n")
-                .Replace("\r", "\\n");
+                        if (sessao != null)
+                        {
+                            string usuario;
+                            bool cadastrada = sessoes.TryGetValue(sessao, out usuario);
+                            bool login = campos[0].Equals("LOGIN", StringComparison.OrdinalIgnoreCase);
+                            if ((login && cadastrada) || (!login && (!cadastrada ||
+                                !string.Equals(usuario, apelido, StringComparison.OrdinalIgnoreCase))))
+                                resposta = "ERRO|SESSAO_INVALIDA";
+                            else
+                            {
+                                resposta = servidor.Processar(comando);
+                                if (resposta.StartsWith("OK|LOGIN|"))
+                                    sessoes[sessao] = resposta.Substring("OK|LOGIN|".Length);
+                                else if (resposta.StartsWith("OK|SAIR|"))
+                                    sessoes.Remove(sessao);
+                            }
 
-            saida.Enviar(mensagem);
+                            string codificada = Convert.ToBase64String(Encoding.UTF8.GetBytes(resposta));
+                            new CanalArquivo(Path.Combine(pasta, "saida_" + sessao + ".txt"))
+                                .Enviar(codificada);
+                        }
+                        else
+                        {
+                            // Mantém o protocolo textual para testes manuais pela pasta.
+                            resposta = servidor.Processar(comando);
+                            if (!string.IsNullOrWhiteSpace(apelido) &&
+                                apelido.IndexOfAny(Path.GetInvalidFileNameChars()) < 0)
+                            {
+                                new CanalArquivo(Path.Combine(pasta, "saida_" + apelido + ".txt"))
+                                    .Enviar(resposta.Replace("\r\n", "\\n").Replace("\n", "\\n"));
+                            }
+                        }
+
+                        Console.WriteLine(campos[0] + ": " + resposta.Split('|')[0]);
+                    }
+                    catch (IOException erro) { Console.WriteLine("Erro de arquivo: " + erro.Message); }
+                    catch (UnauthorizedAccessException erro) { Console.WriteLine("Acesso negado: " + erro.Message); }
+                }
+            }
+            finally
+            {
+                gerenciadorTcp.Encerrar();
+            }
         }
     }
 }

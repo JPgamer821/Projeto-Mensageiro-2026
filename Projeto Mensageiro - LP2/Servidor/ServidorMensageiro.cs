@@ -68,21 +68,6 @@ namespace Projeto_Mensageiro___LP2.Servidor
                 if (string.IsNullOrWhiteSpace(linha))
                     throw new ProtocoloInvalidoException("A linha esta vazia.");
 
-                if (linha.StartsWith("NAOLIDAS|"))
-                {
-                    string apelido = linha.Substring("NAOLIDAS|".Length);
-                    return ListarNaoLidas(apelido);
-                }
-
-                if (linha.StartsWith("LIDA|"))
-                {
-                    string[] partes = linha.Split('|');
-
-                    if (partes.Length != 3)
-                        return "ERRO|PROTOCOLO_INVALIDO";
-
-                    return MarcarComoLida(partes[1], partes[2]);
-                }
                 ComandoProtocolo comando =
                     AnalisadorProtocolo.Analisar(linha);
 
@@ -102,6 +87,12 @@ namespace Projeto_Mensageiro___LP2.Servidor
                             comando.Apelido,
                             comando.Destinatario
                         );
+
+                    case TipoComando.ListarNaoLidas:
+                        return ListarNaoLidas(comando.Apelido);
+
+                    case TipoComando.MarcarLida:
+                        return MarcarComoLida(comando.Apelido, comando.Destinatario);
 
                     case TipoComando.Sair:
                         return Sair(comando.Apelido);

@@ -16,7 +16,9 @@ namespace ClienteMensageiro
     {
         private const int LimiteArquivo = 5 * 1024 * 1024;
         private readonly string apelido;
-        private CanalTcpCliente canalTcp;
+        private readonly ICanalDeComunicacao canal;
+        private DateTime ultimaConsulta;
+        private readonly Dictionary<string, string> historicos = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private Timer temporizador;
         private bool aguardandoLista;
         private bool atualizacaoPendente;
@@ -45,12 +47,12 @@ namespace ClienteMensageiro
         private int indiceCor;
 
 
-        public FrmChat(string apelido)
+        public FrmChat(string apelido, ICanalDeComunicacao canal)
         {
             InitializeComponent();
             btnNovaConversa.Text = "Contatos ▼";
             this.apelido = apelido;
-            canalTcp = new CanalTcpCliente("127.0.0.1", 5000);
+            this.canal = canal ?? throw new ArgumentNullException(nameof(canal));
 
 
             cboUsuarios.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -123,8 +125,8 @@ namespace ClienteMensageiro
             try
             {
                 aguardandoUsuarios = true;
-                canalTcp.Enviar("USUARIOS|" + apelido);
-                canalTcp.Enviar("NAOLIDAS|" + apelido);
+                canal.Enviar("USUARIOS|" + apelido);
+                canal.Enviar("NAOLIDAS|" + apelido);
             }
             catch (Exception erro)
             {
@@ -232,7 +234,7 @@ namespace ClienteMensageiro
             if (aguardandoUsuarios) return;
             try
             {
-                canalTcp.Enviar("USUARIOS|" + apelido);
+                canal.Enviar("USUARIOS|" + apelido);
                 aguardandoUsuarios = true;
             }
             catch (Exception erro)
@@ -352,9 +354,17 @@ namespace ClienteMensageiro
             if (contato == null || encerrando) return;
             if (aguardandoLista) { atualizacaoPendente = true; return; }
             contatoAguardando = contato;
-            canalTcp.Enviar("LISTAR|" + apelido + "|" + contato);
-            aguardandoLista = true;
-            inicioSolicitacao = DateTime.Now;
+            try
+            {
+                canal.Enviar("LISTAR|" + apelido + "|" + contato);
+                aguardandoLista = true;
+                inicioSolicitacao = DateTime.Now;
+            }
+            catch (Exception erro)
+            {
+                contatoAguardando = null;
+                MessageBox.Show("Não foi possível consultar a conversa: " + erro.Message);
+            }
         }
 
         private void TabConversas_SelectedIndexChanged(object sender, EventArgs e)
@@ -646,7 +656,7 @@ namespace ClienteMensageiro
 
             try
             {
-                canalTcp.Enviar(
+                canal.Enviar(
                     "EXCLUIR|" + apelido + "|" + id);
             }
             catch (Exception erro)
@@ -731,7 +741,7 @@ namespace ClienteMensageiro
 
             try
             {
-                canalTcp.Enviar(
+                canal.Enviar(
                     "ENCAMINHAR|" +
                     apelido + "|" +
                     selecionado.Apelido + "|" +
@@ -784,8 +794,16 @@ namespace ClienteMensageiro
             string texto = txtMensagem.Text;
             if (destinatario == null) { MessageBox.Show("Selecione uma conversa."); return; }
             if (string.IsNullOrWhiteSpace(texto)) { MessageBox.Show("Digite uma mensagem."); return; }
-            canalTcp.Enviar("ENVIAR|" + apelido + "|" + destinatario + "|" + DateTime.Now.ToString("o") + "|" + CodificarTexto(texto));
-            txtMensagem.Clear(); txtMensagem.Focus();
+            try
+            {
+                canal.Enviar("ENVIAR|" + apelido + "|" + destinatario + "|" + DateTime.Now.ToString("o") + "|" + CodificarTexto(texto));
+                txtMensagem.Clear();
+                txtMensagem.Focus();
+            }
+            catch (Exception erro)
+            {
+                MessageBox.Show("Não foi possível enviar: " + erro.Message);
+            }
         }
 
         private void btnAnexar_Click(object sender, EventArgs e)
@@ -801,7 +819,7 @@ namespace ClienteMensageiro
                 {
                     string dados = Convert.ToBase64String(File.ReadAllBytes(seletor.FileName));
                     string comando = "ENVIARARQUIVO|" + apelido + "|" + destinatario + "|" + DateTime.Now.ToString("o") + "|" + CodificarTexto("Arquivo enviado") + "|" + CodificarTexto(Path.GetFileName(seletor.FileName)) + "|" + dados;
-                    canalTcp.Enviar(comando);
+                    canal.Enviar(comando);
                 }
                 catch (Exception erro) { MessageBox.Show("Não foi possível enviar o arquivo: " + erro.Message); }
             }
@@ -821,7 +839,7 @@ namespace ClienteMensageiro
         private void AbrirAnexo(string identificador)
         {
             if (string.IsNullOrWhiteSpace(identificador) || Path.GetFileName(identificador) != identificador || identificador.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) { MessageBox.Show("Identificador de arquivo inválido."); return; }
-            string caminho = Path.Combine(ObterPastaDados(), "Arquivos", identificador);
+            string caminho = Path.Combine(ConfiguracaoCanal.PastaCompartilhada, "Arquivos", identificador);
             if (!File.Exists(caminho)) { MessageBox.Show("O arquivo não foi encontrado na pasta compartilhada."); return; }
             try { Process.Start(new ProcessStartInfo { FileName = caminho, UseShellExecute = true }); }
             catch (Exception erro) { MessageBox.Show("Não foi possível abrir o arquivo: " + erro.Message); }
@@ -831,7 +849,20 @@ namespace ClienteMensageiro
         {
             try
             {
-                string resposta = canalTcp.Receber();
+                if (aguardandoLista && (DateTime.Now - inicioSolicitacao).TotalSeconds > 5)
+                {
+                    aguardandoLista = false;
+                    contatoAguardando = null;
+                }
+
+                if ((DateTime.Now - ultimaConsulta).TotalSeconds >= 3)
+                {
+                    ultimaConsulta = DateTime.Now;
+                    canal.Enviar("NAOLIDAS|" + apelido);
+                    if (!aguardandoLista) SolicitarLista();
+                }
+
+                string resposta = canal.Receber();
                 if (resposta == null) return;
 
                 if (resposta.StartsWith("NOVA_MENSAGEM|"))
@@ -882,7 +913,15 @@ namespace ClienteMensageiro
                     string contato = contatoAguardando;
                     string conteudo = resposta.Substring("OK|LISTAR|".Length);
                     aguardandoLista = false; contatoAguardando = null;
-                    if (contato != null) AtualizarMensagens(contato, conteudo);
+                    if (contato != null)
+                    {
+                        string anterior;
+                        if (!historicos.TryGetValue(contato, out anterior) || anterior != conteudo)
+                        {
+                            historicos[contato] = conteudo;
+                            AtualizarMensagens(contato, conteudo);
+                        }
+                    }
                     bool atualizar = atualizacaoPendente || !string.Equals(contato, ObterContatoSelecionado(), StringComparison.OrdinalIgnoreCase);
                     atualizacaoPendente = false;
                     if (atualizar) SolicitarLista();
@@ -930,6 +969,10 @@ namespace ClienteMensageiro
                         }
                     }
 
+                    string selecionado = ObterContatoSelecionado();
+                    if (selecionado != null && notificacoesPendentes.Contains(
+                        selecionado, StringComparer.OrdinalIgnoreCase))
+                        MarcarContatoLido(selecionado);
                     AtualizarBotaoNotificacao();
                 }
                 else if (resposta.StartsWith("OK|USUARIOS|"))
@@ -996,7 +1039,7 @@ namespace ClienteMensageiro
 
                             aguardandoAdicionarContato = true;
 
-                            canalTcp.Enviar(
+                            canal.Enviar(
                                 "ADICIONARCONTATO|" +
                                 apelido + "|" +
                                 selecionado.Apelido);
@@ -1149,7 +1192,7 @@ namespace ClienteMensageiro
 
             try
             {
-                canalTcp.Enviar(
+                canal.Enviar(
                     "LIDA|" + apelido + "|" + contato);
             }
             catch{}
@@ -1176,6 +1219,7 @@ namespace ClienteMensageiro
                     indiceCor = indice;
                     SalvarCor();
                     AplicarTema();
+                    historicos.Clear();
                     RecarregarConversaSelecionada();
                 };
 
@@ -1198,7 +1242,7 @@ namespace ClienteMensageiro
                     abrirSeletorAdicionarContato = true;
                     aguardandoUsuarios = true;
 
-                    canalTcp.Enviar("USUARIOS|" + apelido);
+                    canal.Enviar("USUARIOS|" + apelido);
                 }
                 catch (Exception erro)
                 {
@@ -1287,8 +1331,8 @@ namespace ClienteMensageiro
             if (encerrando) return;
             encerrando = true;
             if (temporizador != null) temporizador.Stop();
-            try { if (canalTcp != null) canalTcp.Enviar("SAIR|" + apelido); } catch { }
-            try { if (canalTcp != null) canalTcp.Dispose(); } catch { }
+            try { if (canal != null) canal.Enviar("SAIR|" + apelido); } catch { }
+            try { (canal as IDisposable)?.Dispose(); } catch { }
         }
 
         private void pnlTitulo_Paint(object sender, PaintEventArgs e)

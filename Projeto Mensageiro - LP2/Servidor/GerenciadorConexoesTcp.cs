@@ -116,8 +116,7 @@ namespace Projeto_Mensageiro___LP2.Servidor
                         continue;
                     }
 
-                    Console.WriteLine(
-                        "Comando TCP recebido: " + mensagem);
+                    Console.WriteLine("Comando TCP recebido: " + mensagem.Split('|')[0]);
 
                     ComandoProtocolo comando;
 
@@ -126,31 +125,36 @@ namespace Projeto_Mensageiro___LP2.Servidor
                         comando = AnalisadorProtocolo.Analisar(
                             mensagem);
                     }
-                    catch (ProtocoloInvalidoException)
+                    catch (ProtocoloInvalidoException erro)
                     {
-                        string erro = servidorMensageiro.Processar(
-                            mensagem);
-
-                        conexao.Enviar(erro);
+                        conexao.Enviar("ERRO|PROTOCOLO_INVALIDO|" + erro.Message);
                         continue;
                     }
 
-
-
                     string apelido = ObterApelido(comando);
-
-                    if (!string.IsNullOrWhiteSpace(apelido))
+                    bool login = comando.Tipo == TipoComando.Login;
+                    if ((login && apelidoConectado != null) ||
+                        (!login && (apelidoConectado == null ||
+                            !string.Equals(apelidoConectado, apelido, StringComparison.OrdinalIgnoreCase))))
                     {
-                        RegistrarConexao(apelido, conexao);
-                        apelidoConectado = apelido;
+                        conexao.Enviar("ERRO|SESSAO_INVALIDA");
+                        continue;
                     }
 
                     string resposta;
-
                     lock (bloqueioProcessamento)
                     {
-                        resposta =
-                            servidorMensageiro.Processar(mensagem);
+                        resposta = servidorMensageiro.Processar(mensagem);
+                        if (resposta.StartsWith("OK|LOGIN|"))
+                        {
+                            apelidoConectado = resposta.Substring("OK|LOGIN|".Length);
+                            RegistrarConexao(apelidoConectado, conexao);
+                        }
+                        else if (resposta.StartsWith("OK|SAIR|"))
+                        {
+                            RemoverConexao(apelidoConectado, conexao);
+                            apelidoConectado = null;
+                        }
                     }
 
                     if (resposta.StartsWith("OK|EXCLUIR|"))
@@ -176,6 +180,7 @@ namespace Projeto_Mensageiro___LP2.Servidor
 
 
                     conexao.Enviar(resposta);
+                    if (resposta.StartsWith("OK|SAIR|")) break;
 
                     Console.WriteLine(
                         "Resposta enviada: " + resposta);
@@ -202,7 +207,11 @@ namespace Projeto_Mensageiro___LP2.Servidor
             {
                 if (apelidoConectado != null && conexao != null)
                 {
-                    RemoverConexao(apelidoConectado, conexao);
+                    lock (bloqueioProcessamento)
+                    {
+                        RemoverConexao(apelidoConectado, conexao);
+                        servidorMensageiro.Processar("SAIR|" + apelidoConectado);
+                    }
                 }
 
                 if (conexao != null)
@@ -218,6 +227,9 @@ namespace Projeto_Mensageiro___LP2.Servidor
         {
             switch (comando.Tipo)
             {
+                case TipoComando.Login:
+                case TipoComando.ListarNaoLidas:
+                case TipoComando.MarcarLida:
                 case TipoComando.Listar:
                 case TipoComando.Sair:
                 case TipoComando.ListarUsuarios:

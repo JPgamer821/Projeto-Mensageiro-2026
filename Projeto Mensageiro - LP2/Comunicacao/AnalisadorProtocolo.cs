@@ -170,6 +170,23 @@ namespace Projeto_Mensageiro___LP2.Comunicacao
                         IdMensagem = ValidarIdMensagem(campos[3])
                     };
 
+                case "NAOLIDAS":
+                    VerificarQuantidade(campos, 2);
+                    return new ComandoProtocolo
+                    {
+                        Tipo = TipoComando.ListarNaoLidas,
+                        Apelido = ValidarApelido(campos[1])
+                    };
+
+                case "LIDA":
+                    VerificarQuantidade(campos, 3);
+                    return new ComandoProtocolo
+                    {
+                        Tipo = TipoComando.MarcarLida,
+                        Apelido = ValidarApelido(campos[1]),
+                        Destinatario = ValidarApelido(campos[2])
+                    };
+
                 case "SAIR":
                     VerificarQuantidade(campos, 2);
 

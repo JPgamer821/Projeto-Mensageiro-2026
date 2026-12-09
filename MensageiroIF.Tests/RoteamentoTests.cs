@@ -100,6 +100,17 @@ namespace MensageiroIF.Tests
         }
 
         [TestMethod]
+        public void AvisosDeEntradaESaida_SaoRegistrados()
+        {
+            servidor.Processar("LOGIN|joao");
+            servidor.Processar("LOGIN|maria");
+            servidor.Processar("SAIR|maria");
+            string resposta = servidor.Processar("LISTAR|joao");
+            StringAssert.Contains(resposta, "maria entrou no sistema.");
+            StringAssert.Contains(resposta, "maria saiu do sistema.");
+        }
+
+        [TestMethod]
         public void ProtocoloInvalido_NaoInterrompeServidor()
         {
             StringAssert.StartsWith(servidor.Processar(null), "ERRO|PROTOCOLO_INVALIDO");

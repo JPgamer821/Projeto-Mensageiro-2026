@@ -43,6 +43,55 @@ namespace MensageiroIF.Tests
             return "ENVIAR|" + origem + "|" + destino + "|" + data + "|" + texto;
         }
 
+        private static string CriarFoto()
+        {
+            using (var bitmap = new System.Drawing.Bitmap(96, 96))
+            using (var fluxo = new MemoryStream())
+            {
+                bitmap.Save(fluxo, System.Drawing.Imaging.ImageFormat.Png);
+                return Convert.ToBase64String(fluxo.ToArray());
+            }
+        }
+
+        [TestMethod]
+        public void Perfil_SalvaEOutroUsuarioRecebeFoto()
+        {
+            servidor.Processar("LOGIN|joao");
+            servidor.Processar("LOGIN|maria");
+            string resposta = servidor.Processar("PERFIL|joao|" + CriarFoto());
+            StringAssert.StartsWith(resposta, "OK|PERFIL|");
+            string codigo = resposta.Substring("OK|PERFIL|".Length);
+            Assert.AreNotEqual("-", codigo);
+            string lista = servidor.Processar("USUARIOS|maria");
+            string dados = System.Text.Encoding.UTF8.GetString(
+                Convert.FromBase64String(lista.Substring("OK|USUARIOS|".Length)));
+            StringAssert.Contains(dados, "joao|1|" + codigo);
+        }
+
+        [TestMethod]
+        public void Perfil_PersisteAposReiniciarERemove()
+        {
+            servidor.Processar("LOGIN|joao");
+            string foto = servidor.Processar("PERFIL|joao|" + CriarFoto());
+            var usuarios = new GerenciadorDeUsuarios(Path.Combine(pastaTemporaria, "usuarios.txt"));
+            var novoServidor = new ServidorMensageiro(usuarios, historico, pastaTemporaria);
+            novoServidor.Processar("LOGIN|joao");
+            Assert.AreEqual(foto, novoServidor.Processar("PERFIL|joao"));
+            Assert.AreEqual("OK|PERFIL|-", novoServidor.Processar("PERFIL|joao|-"));
+            Assert.AreEqual("OK|PERFIL|-", novoServidor.Processar("PERFIL|joao"));
+        }
+
+        [TestMethod]
+        public void Perfil_RecusaFotoInvalidaESemLogin()
+        {
+            Assert.AreEqual("ERRO|USUARIO_NAO_CONECTADO",
+                servidor.Processar("PERFIL|joao|" + CriarFoto()));
+            servidor.Processar("LOGIN|joao");
+            Assert.AreEqual("ERRO|FOTO_INVALIDA", servidor.Processar("PERFIL|joao|%%%"));
+            Assert.AreEqual("ERRO|FOTO_INVALIDA", servidor.Processar("PERFIL|joao|YWJj"));
+            Assert.AreEqual("OK|PERFIL|-", servidor.Processar("PERFIL|joao"));
+        }
+
         [TestMethod]
         public void LoginValido_ConectaUsuario()
         {

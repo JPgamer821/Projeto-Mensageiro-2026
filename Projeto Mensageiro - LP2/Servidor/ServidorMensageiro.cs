@@ -14,6 +14,7 @@ namespace Projeto_Mensageiro___LP2.Servidor
         private GerenciadorDeUsuarios gerenciador;
         private ServicoDeHistorico historico;
         private string pastaArquivos;
+        private string pastaPerfis;
         private readonly object bloqueioNaoLidas = new object();
         private readonly HashSet<string> contatosNaoLidos =
             new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -46,6 +47,8 @@ namespace Projeto_Mensageiro___LP2.Servidor
             pastaArquivos = Path.Combine(pasta, "Arquivos");
             Directory.CreateDirectory(pasta);
             Directory.CreateDirectory(pastaArquivos);
+            pastaPerfis = Path.Combine(pasta, "Perfis");
+            Directory.CreateDirectory(pastaPerfis);
 
             caminhoNaoLidas = Path.Combine(pasta, "nao_lidas.txt");
             CarregarNaoLidas();
@@ -93,6 +96,9 @@ namespace Projeto_Mensageiro___LP2.Servidor
 
                     case TipoComando.MarcarLida:
                         return MarcarComoLida(comando.Apelido, comando.Destinatario);
+
+                    case TipoComando.Perfil:
+                        return ProcessarPerfil(comando.Apelido, comando.Texto);
 
                     case TipoComando.Sair:
                         return Sair(comando.Apelido);
@@ -351,7 +357,7 @@ namespace Projeto_Mensageiro___LP2.Servidor
 
             string dados = string.Join("\n",
                 usuarios.Select(u =>
-                    u.Apelido + "|" + (u.Online ? "1" : "0")));
+                    u.Apelido + "|" + (u.Online ? "1" : "0") + "|" + LerFoto(u.Apelido)));
 
             string base64 = Convert.ToBase64String(
                 System.Text.Encoding.UTF8.GetBytes(dados));
@@ -359,6 +365,67 @@ namespace Projeto_Mensageiro___LP2.Servidor
             return "OK|USUARIOS|" + base64;
         }
 
+
+        private string CaminhoFoto(string apelido)
+        {
+            string nome = Convert.ToBase64String(Encoding.UTF8.GetBytes(apelido.ToUpperInvariant()))
+                .Replace("/", "_").Replace("+", "-").TrimEnd('=');
+            return Path.Combine(pastaPerfis, nome + ".png");
+        }
+
+        private string LerFoto(string apelido)
+        {
+            string caminho = CaminhoFoto(apelido);
+            if (!File.Exists(caminho)) return "-";
+            byte[] dados = File.ReadAllBytes(caminho);
+            return dados.Length <= 65536 ? Convert.ToBase64String(dados) : "-";
+        }
+
+        private string ProcessarPerfil(string apelido, string foto)
+        {
+            Usuario usuario = gerenciador.Buscar(apelido);
+            if (usuario == null || !usuario.Online)
+                return "ERRO|USUARIO_NAO_CONECTADO";
+
+            string caminho = CaminhoFoto(usuario.Apelido);
+            if (foto == "-")
+            {
+                File.Delete(caminho);
+            }
+            else if (foto != null)
+            {
+                if (foto.Length > 87384)
+                    return "ERRO|FOTO_INVALIDA";
+
+                byte[] dados;
+                try { dados = Convert.FromBase64String(foto); }
+                catch (FormatException) { return "ERRO|FOTO_INVALIDA"; }
+
+                // O cliente gera um PNG quadrado de 96 x 96.
+                byte[] assinatura = { 137, 80, 78, 71, 13, 10, 26, 10 };
+                if (dados.Length < 33 || dados.Length > 65536 ||
+                    !dados.Take(8).SequenceEqual(assinatura) ||
+                    !dados.Skip(12).Take(4).SequenceEqual(new byte[] { 73, 72, 68, 82 }) ||
+                    !dados.Skip(16).Take(8).SequenceEqual(new byte[] { 0, 0, 0, 96, 0, 0, 0, 96 }))
+                    return "ERRO|FOTO_INVALIDA";
+
+                try
+                {
+                    using (var fluxo = new MemoryStream(dados))
+                    using (var imagem = System.Drawing.Image.FromStream(fluxo, true, true))
+                    using (var bitmap = new System.Drawing.Bitmap(imagem))
+                    {
+                        if (bitmap.Width != 96 || bitmap.Height != 96)
+                            return "ERRO|FOTO_INVALIDA";
+                        bitmap.Save(caminho, System.Drawing.Imaging.ImageFormat.Png);
+                    }
+                }
+                catch (ArgumentException) { return "ERRO|FOTO_INVALIDA"; }
+                catch (System.Runtime.InteropServices.ExternalException) { return "ERRO|FOTO_INVALIDA"; }
+            }
+
+            return "OK|PERFIL|" + LerFoto(usuario.Apelido);
+        }
 
         private string AdicionarContato(string solicitanteApelido, string contatoApelido)
         {

@@ -228,6 +228,7 @@ namespace Projeto_Mensageiro___LP2.Servidor
             switch (comando.Tipo)
             {
                 case TipoComando.Login:
+                case TipoComando.Perfil:
                 case TipoComando.ListarNaoLidas:
                 case TipoComando.MarcarLida:
                 case TipoComando.Listar:

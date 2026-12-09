@@ -187,6 +187,16 @@ namespace Projeto_Mensageiro___LP2.Comunicacao
                         Destinatario = ValidarApelido(campos[2])
                     };
 
+                case "PERFIL":
+                    if (campos.Length != 2 && campos.Length != 3)
+                        throw new ProtocoloInvalidoException("Formato de perfil inválido.");
+                    return new ComandoProtocolo
+                    {
+                        Tipo = TipoComando.Perfil,
+                        Apelido = ValidarApelido(campos[1]),
+                        Texto = campos.Length == 3 ? campos[2] : null
+                    };
+
                 case "SAIR":
                     VerificarQuantidade(campos, 2);
 

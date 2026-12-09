@@ -3,13 +3,13 @@
 ## Onde estão os códigos?
 
 - `MensageiroIF.Tests/AnalisadorProtocoloTests.cs`: 16 testes sobre os comandos de texto, datas, apelidos, escapes e anexos.
-- `MensageiroIF.Tests/RoteamentoTests.cs`: 11 testes sobre login, envio, destinatário, histórico e saída.
+- `MensageiroIF.Tests/RoteamentoTests.cs`: 14 testes sobre login, envio, destinatário, histórico, saída e foto de perfil.
 - `MensageiroIF.Tests/ConsultasLinqTests.cs`: 7 testes para os relatórios LINQ.
 - `Projeto Mensageiro - LP2/Classes/RelatoriosLinq.cs`: cinco consultas LINQ reutilizáveis.
 
 - `MensageiroIF.Tests/CanalEPersistenciaTests.cs`: 4 testes de comunicação por arquivo, TCP, persistência e igualdade de usuários.
 
-**Total: 38 métodos de teste.** Execute a suíte no Visual Studio ou confira o resultado no GitHub Actions.
+**Total: 41 métodos de teste.** Execute a suíte no Visual Studio ou confira o resultado no GitHub Actions.
 
 ## Como rodar os testes no Visual Studio
 

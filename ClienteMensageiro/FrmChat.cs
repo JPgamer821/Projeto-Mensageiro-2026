@@ -39,6 +39,9 @@ namespace ClienteMensageiro
         private readonly TextBox txtBuscaContato = new TextBox();
         private readonly ListBox listaContatos = new ListBox();
         private readonly Label lblContatoAtual = new Label();
+        private readonly Button btnPerfil = new Button();
+        private readonly Dictionary<string, Image> fotos = new Dictionary<string, Image>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> codigosFotos = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, ContatoItem> usuariosDisponiveis =
             new Dictionary<string, ContatoItem>(StringComparer.OrdinalIgnoreCase);
         private bool atualizandoContatos;
@@ -67,6 +70,16 @@ namespace ClienteMensageiro
 
 
             MontarBarraContatos();
+            btnPerfil.Text = "Minha foto";
+            btnPerfil.Size = new Size(138, 48);
+            btnPerfil.Location = new Point(245, 19);
+            btnPerfil.TextImageRelation = TextImageRelation.ImageBeforeText;
+            btnPerfil.FlatStyle = FlatStyle.Flat;
+            btnPerfil.FlatAppearance.BorderSize = 0;
+            btnPerfil.Cursor = Cursors.Hand;
+            btnPerfil.Click += (s, e) => AbrirMenuPerfil();
+            pnlTitulo.Controls.Add(btnPerfil);
+            btnPerfil.BringToFront();
 
             btnNotificacoes.Text = "●";
             btnNotificacoes.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
@@ -135,6 +148,7 @@ namespace ClienteMensageiro
                 ultimaConsultaUsuarios = DateTime.Now;
                 canal.Enviar("USUARIOS|" + apelido);
                 canal.Enviar("NAOLIDAS|" + apelido);
+                canal.Enviar("PERFIL|" + apelido);
             }
             catch (Exception erro)
             {
@@ -355,10 +369,14 @@ namespace ClienteMensageiro
             using (var pincel = new SolidBrush(selecionado ? Color.White : coresBaloes[indiceCor]))
                 e.Graphics.FillEllipse(pincel, avatar);
 
-            using (var fonte = new Font("Segoe UI", 14F, FontStyle.Bold))
-                TextRenderer.DrawText(e.Graphics, item.Apelido.Substring(0, 1).ToUpperInvariant(),
-                    fonte, avatar, Color.FromArgb(45, 45, 45),
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            Image foto;
+            if (fotos.TryGetValue(item.Apelido, out foto))
+                DesenharFotoCircular(e.Graphics, foto, avatar);
+            else
+                using (var fonte = new Font("Segoe UI", 14F, FontStyle.Bold))
+                    TextRenderer.DrawText(e.Graphics, item.Apelido.Substring(0, 1).ToUpperInvariant(),
+                        fonte, avatar, Color.FromArgb(45, 45, 45),
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
 
             Rectangle status = new Rectangle(avatar.Right - 10, avatar.Bottom - 10, 11, 11);
             using (var pincel = new SolidBrush(item.Online ? Color.SeaGreen : Color.Silver))
@@ -386,6 +404,121 @@ namespace ClienteMensageiro
             using (var linha = new Pen(Color.FromArgb(235, 235, 235)))
                 e.Graphics.DrawLine(linha, area.Left + 68, area.Bottom - 1,
                     area.Right - 10, area.Bottom - 1);
+        }
+
+        private static void DesenharFotoCircular(Graphics g, Image foto, Rectangle area)
+        {
+            var estado = g.Save();
+            using (var caminho = new System.Drawing.Drawing2D.GraphicsPath())
+            {
+                caminho.AddEllipse(area);
+                g.SetClip(caminho);
+                g.DrawImage(foto, area);
+            }
+            g.Restore(estado);
+        }
+
+        private void AtualizarFoto(string nome, string codigo)
+        {
+            string anterior;
+            if (codigosFotos.TryGetValue(nome, out anterior) && anterior == codigo) return;
+
+            Image antiga;
+            if (fotos.TryGetValue(nome, out antiga))
+            {
+                fotos.Remove(nome);
+                antiga.Dispose();
+            }
+
+            if (!string.IsNullOrEmpty(codigo) && codigo != "-")
+            {
+                try
+                {
+                    using (var fluxo = new MemoryStream(Convert.FromBase64String(codigo)))
+                    using (var imagem = Image.FromStream(fluxo, true, true))
+                        fotos[nome] = new Bitmap(imagem);
+                }
+                catch (ArgumentException) { }
+                catch (FormatException) { }
+            }
+            codigosFotos[nome] = codigo;
+
+            if (string.Equals(nome, apelido, StringComparison.OrdinalIgnoreCase))
+            {
+                Image iconeAnterior = btnPerfil.Image;
+                var icone = new Bitmap(32, 32);
+                using (Graphics g = Graphics.FromImage(icone))
+                {
+                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    Image propria;
+                    Rectangle area = new Rectangle(0, 0, 32, 32);
+                    if (fotos.TryGetValue(apelido, out propria))
+                        DesenharFotoCircular(g, propria, area);
+                    else
+                    {
+                        using (var fundo = new SolidBrush(Color.White)) g.FillEllipse(fundo, area);
+                        using (var fonte = new Font("Segoe UI", 12F, FontStyle.Bold))
+                            TextRenderer.DrawText(g, apelido.Substring(0, 1).ToUpperInvariant(),
+                                fonte, area, Color.DimGray,
+                                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                    }
+                }
+                btnPerfil.Image = icone;
+                if (iconeAnterior != null) iconeAnterior.Dispose();
+            }
+            listaContatos.Invalidate();
+        }
+
+        private void AbrirMenuPerfil()
+        {
+            var menu = new ContextMenuStrip();
+            menu.Items.Add("Trocar foto de perfil", null, (s, e) => TrocarFoto());
+            menu.Items.Add("Remover foto", null, (s, e) => EnviarFoto("-"));
+            menu.Closed += (s, e) => menu.Dispose();
+            menu.Show(btnPerfil, new Point(0, btnPerfil.Height));
+        }
+
+        private void TrocarFoto()
+        {
+            using (var seletor = new OpenFileDialog())
+            {
+                seletor.Title = "Escolher foto de perfil";
+                seletor.Filter = "Imagens|*.png;*.jpg;*.jpeg;*.bmp";
+                if (seletor.ShowDialog(this) != DialogResult.OK) return;
+
+                try
+                {
+                    if (new FileInfo(seletor.FileName).Length > 10 * 1024 * 1024)
+                    {
+                        MessageBox.Show("Escolha uma imagem de até 10 MB.");
+                        return;
+                    }
+
+                    using (var original = Image.FromFile(seletor.FileName))
+                    using (var miniatura = new Bitmap(96, 96))
+                    using (var g = Graphics.FromImage(miniatura))
+                    using (var fluxo = new MemoryStream())
+                    {
+                        int lado = Math.Min(original.Width, original.Height);
+                        var recorte = new Rectangle((original.Width - lado) / 2,
+                            (original.Height - lado) / 2, lado, lado);
+                        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                        g.DrawImage(original, new Rectangle(0, 0, 96, 96), recorte, GraphicsUnit.Pixel);
+                        miniatura.Save(fluxo, System.Drawing.Imaging.ImageFormat.Png);
+                        EnviarFoto(Convert.ToBase64String(fluxo.ToArray()));
+                    }
+                }
+                catch (Exception erro)
+                {
+                    MessageBox.Show("Não foi possível abrir a imagem: " + erro.Message);
+                }
+            }
+        }
+
+        private void EnviarFoto(string codigo)
+        {
+            try { canal.Enviar("PERFIL|" + apelido + "|" + codigo); }
+            catch (Exception erro) { MessageBox.Show("Erro ao salvar foto: " + erro.Message); }
         }
 
         private void btnNovaConversa_Click(object sender, EventArgs e)
@@ -447,6 +580,7 @@ namespace ClienteMensageiro
             // Outros controles.
             btnNovaConversa.BackColor = corFundo;
             lblContatoAtual.BackColor = corFundo;
+            btnPerfil.BackColor = corFundo;
             listaContatos.Invalidate();
             txtMensagem.BackColor = corFundo;
             btnEnviar.BackColor = cor;
@@ -1158,6 +1292,10 @@ namespace ClienteMensageiro
                         MarcarContatoLido(selecionado);
                     AtualizarBotaoNotificacao();
                 }
+                else if (resposta.StartsWith("OK|PERFIL|"))
+                {
+                    AtualizarFoto(apelido, resposta.Substring("OK|PERFIL|".Length));
+                }
                 else if (resposta.StartsWith("OK|USUARIOS|"))
                 {
                     aguardandoUsuarios = false;
@@ -1178,8 +1316,9 @@ namespace ClienteMensageiro
                     {
                         string[] partes = linha.Trim().Split('|');
 
-                        if (partes.Length == 2)
+                        if (partes.Length == 2 || partes.Length == 3)
                         {
+                            AtualizarFoto(partes[0], partes.Length == 3 ? partes[2] : "-");
                             usuarios.Add(new ContatoItem
                             {
                                 Apelido = partes[0],
@@ -1446,6 +1585,7 @@ namespace ClienteMensageiro
             itemHistorico.Click += (s, args) => MostrarHistoricoTabela();
 
             menu.Items.Add(itemCores);
+            menu.Items.Add("Trocar foto de perfil", null, (s, args) => TrocarFoto());
             menu.Items.Add(itemHistorico);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(itemAdicionar);
@@ -1572,6 +1712,9 @@ namespace ClienteMensageiro
             if (temporizador != null) temporizador.Stop();
             try { if (canal != null) canal.Enviar("SAIR|" + apelido); } catch { }
             try { (canal as IDisposable)?.Dispose(); } catch { }
+            foreach (Image foto in fotos.Values) foto.Dispose();
+            fotos.Clear();
+            if (btnPerfil.Image != null) { btnPerfil.Image.Dispose(); btnPerfil.Image = null; }
         }
 
         private void pnlTitulo_Paint(object sender, PaintEventArgs e)

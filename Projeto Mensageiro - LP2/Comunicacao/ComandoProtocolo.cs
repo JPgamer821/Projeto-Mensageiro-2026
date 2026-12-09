@@ -15,7 +15,8 @@ namespace Projeto_Mensageiro___LP2.Comunicacao
         Excluir,
         Encaminhar,
         ListarNaoLidas,
-        MarcarLida
+        MarcarLida,
+        Perfil
     }
 
     public class ComandoProtocolo

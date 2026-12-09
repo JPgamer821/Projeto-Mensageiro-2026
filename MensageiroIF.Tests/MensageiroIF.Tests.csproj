@@ -11,6 +11,7 @@
     <PackageReference Include="MSTest.TestFramework" Version="3.4.1" />
   </ItemGroup>
   <ItemGroup>
+    <Reference Include="System.Drawing" />
     <ProjectReference Include="..\Projeto Mensageiro - LP2\Projeto Mensageiro - LP2.csproj" />
     <ProjectReference Include="..\ComunicacaoCompartilhada\ComunicacaoCompartilhada.csproj" />
   </ItemGroup>

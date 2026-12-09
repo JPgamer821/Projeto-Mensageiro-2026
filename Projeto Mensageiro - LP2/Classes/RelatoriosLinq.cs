@@ -68,6 +68,26 @@ namespace Projeto_Mensageiro___LP2.Classes
                 .AsReadOnly();
         }
 
+        public static IReadOnlyList<Mensagem> BuscarPorConteudo(
+            IEnumerable<Mensagem> mensagens, string termo)
+        {
+            if (mensagens == null) throw new ArgumentNullException(nameof(mensagens));
+            if (string.IsNullOrWhiteSpace(termo))
+                throw new ArgumentException("Informe o termo da busca.");
+
+            return mensagens.Where(m => m != null &&
+                m.Conteudo.IndexOf(termo, StringComparison.OrdinalIgnoreCase) >= 0)
+                .OrderBy(m => m.DataHora).ToList().AsReadOnly();
+        }
+
+        public static IReadOnlyList<Mensagem> HistoricoOrdenado(IEnumerable<Mensagem> mensagens)
+        {
+            if (mensagens == null) throw new ArgumentNullException(nameof(mensagens));
+
+            return mensagens.Where(m => m != null)
+                .OrderBy(m => m.DataHora).ToList().AsReadOnly();
+        }
+
         /// <summary>Seleciona mensagens trocadas entre dois usuarios, em ordem cronologica.</summary>
         public static IReadOnlyList<Mensagem> HistoricoEntre(
             IEnumerable<Mensagem> mensagens, string apelido1, string apelido2)

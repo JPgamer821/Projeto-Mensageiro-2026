@@ -14,6 +14,20 @@ namespace Projeto_Mensageiro___LP2
     {
         static void Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == "--relatorios")
+            {
+                try
+                {
+                    MostrarRelatorios(new RepositorioEmArquivo("historico.txt").Listar(),
+                        args.Length > 1 ? args[1] : "prova");
+                }
+                catch (Exception erro)
+                {
+                    Console.WriteLine("Erro ao consultar histórico: " + erro.Message);
+                }
+                return;
+            }
+
             string pasta = ConfiguracaoCanal.PastaCompartilhada;
             Directory.CreateDirectory(pasta);
             var gerenciador = new GerenciadorDeUsuarios(Path.Combine(pasta, "usuarios.txt"));
@@ -32,6 +46,16 @@ namespace Projeto_Mensageiro___LP2
 
             Console.WriteLine("=== SERVIDOR MENSAGEIRO ===");
             Console.WriteLine("Pasta compartilhada: " + pasta);
+            try
+            {
+                Console.WriteLine("Mensagens enviadas por usuário:");
+                foreach (var item in RelatoriosLinq.MensagensPorRemetente(historico.Listar()))
+                    Console.WriteLine(item.Apelido + ": " + item.Total);
+            }
+            catch (Exception erro)
+            {
+                Console.WriteLine("Erro ao gerar relatório: " + erro.Message);
+            }
             Console.WriteLine("Aguardando comandos...");
 
             try
@@ -108,6 +132,20 @@ namespace Projeto_Mensageiro___LP2
             {
                 gerenciadorTcp.Encerrar();
             }
+        }
+        private static void MostrarRelatorios(List<Mensagem> mensagens, string termo)
+        {
+            Console.WriteLine("Mensagens enviadas por usuário:");
+            foreach (var item in RelatoriosLinq.MensagensPorRemetente(mensagens))
+                Console.WriteLine(item.Apelido + ": " + item.Total);
+
+            Console.WriteLine("\nMensagens que contêm " + termo + ":");
+            foreach (Mensagem mensagem in RelatoriosLinq.BuscarPorConteudo(mensagens, termo))
+                Console.WriteLine(mensagem);
+
+            Console.WriteLine("\nHistórico em ordem de data:");
+            foreach (Mensagem mensagem in RelatoriosLinq.HistoricoOrdenado(mensagens))
+                Console.WriteLine(mensagem.DataHora.ToString("dd/MM/yyyy") + " " + mensagem);
         }
     }
 }

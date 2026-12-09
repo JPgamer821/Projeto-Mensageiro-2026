@@ -4,12 +4,12 @@
 
 - `MensageiroIF.Tests/AnalisadorProtocoloTests.cs`: 16 testes sobre os comandos de texto, datas, apelidos, escapes e anexos.
 - `MensageiroIF.Tests/RoteamentoTests.cs`: 11 testes sobre login, envio, destinatário, histórico e saída.
-- `MensageiroIF.Tests/ConsultasLinqTests.cs`: 5 testes para os relatórios LINQ.
-- `Projeto Mensageiro - LP2/Classes/RelatoriosLinq.cs`: três consultas LINQ reutilizáveis.
+- `MensageiroIF.Tests/ConsultasLinqTests.cs`: 7 testes para os relatórios LINQ.
+- `Projeto Mensageiro - LP2/Classes/RelatoriosLinq.cs`: cinco consultas LINQ reutilizáveis.
 
 - `MensageiroIF.Tests/CanalEPersistenciaTests.cs`: 4 testes de comunicação por arquivo, TCP, persistência e igualdade de usuários.
 
-**Total: 36 métodos de teste.** Execute a suíte no Visual Studio ou confira o resultado no GitHub Actions.
+**Total: 38 métodos de teste.** Execute a suíte no Visual Studio ou confira o resultado no GitHub Actions.
 
 ## Como rodar os testes no Visual Studio
 
@@ -33,7 +33,7 @@ O projeto de testes usa **MSTest** e referencia o projeto do servidor, em `.NET 
 5. Execute com `F5` ou `Ctrl+F5`. Na tela de login, escolha Pasta compartilhada ou TCP.
 6. Para conversar entre dois usuários no mesmo computador, abra outra instância do projeto `ClienteMensageiro` via botão direito **Depurar > Iniciar Nova Instância**.
 
-## As três consultas LINQ
+## As consultas LINQ
 
 Na classe `RelatoriosLinq`:
 
@@ -58,7 +58,7 @@ foreach (var mensagem in RelatoriosLinq.HistoricoEntre(mensagens, "joao", "maria
     Console.WriteLine(mensagem);
 ```
 
-As consultas são código reutilizável e estão ligadas ao projeto por meio de seu `.csproj`, mas **não foram colocadas na interface gráfica**. Isso pode ser feito numa futura etapa se o grupo quiser mostrar relatórios na tela.
+O console do servidor exibe a contagem de mensagens por usuário ao iniciar. Para gerar os três relatórios da Aula 14 com o histórico real, execute o servidor com o argumento `--relatorios` no mesmo diretório do histórico. Um segundo argumento permite alterar o termo de busca (padrão: `prova`).
 
 O servidor já usa LINQ em outros pontos, como `Where`, `Select`, `FirstOrDefault` e `Any`. Os relatórios acrescentam exemplos claros de `GroupBy`.
 

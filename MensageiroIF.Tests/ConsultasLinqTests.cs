@@ -60,6 +60,23 @@ namespace MensageiroIF.Tests
         }
 
         [TestMethod]
+        public void BuscarPorConteudo_IgnoraMaiusculas()
+        {
+            var resultado = RelatoriosLinq.BuscarPorConteudo(CriarExemplos(), "PRIMEIRA");
+            Assert.AreEqual(1, resultado.Count);
+            Assert.AreEqual("Primeira", resultado[0].Conteudo);
+        }
+
+        [TestMethod]
+        public void HistoricoOrdenado_ColocaTodosOsTiposEmOrdem()
+        {
+            var resultado = RelatoriosLinq.HistoricoOrdenado(CriarExemplos().AsEnumerable().Reverse());
+            Assert.AreEqual(4, resultado.Count);
+            Assert.IsInstanceOfType(resultado[0], typeof(MensagemSistema));
+            Assert.AreEqual("Anexo", resultado[3].Conteudo);
+        }
+
+        [TestMethod]
         public void ListaVazia_RetornaRelatorioVazio()
         {
             Assert.AreEqual(0,

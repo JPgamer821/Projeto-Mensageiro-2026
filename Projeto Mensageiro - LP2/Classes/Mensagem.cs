@@ -3,7 +3,7 @@ using System;
 
 namespace Projeto_Mensageiro___LP2.Classes
 {
-    public class Mensagem
+    public abstract class Mensagem
     {
         public string Id { get; private set; }
         public Usuario Remetente { get; private set; }
@@ -11,17 +11,17 @@ namespace Projeto_Mensageiro___LP2.Classes
         public DateTime DataHora { get; private set; }
         public string Conteudo { get; private set; }
 
-        public Mensagem(Usuario remetente, Usuario destinatario, string conteudo)
+        protected Mensagem(Usuario remetente, Usuario destinatario, string conteudo)
             : this(remetente, destinatario, conteudo, DateTime.Now, null, false)
         {
         }
 
-        public Mensagem(Usuario remetente, Usuario destinatario, string conteudo, DateTime dataHora)
+        protected Mensagem(Usuario remetente, Usuario destinatario, string conteudo, DateTime dataHora)
             : this(remetente, destinatario, conteudo, dataHora, null, false)
         {
         }
 
-        public Mensagem(Usuario remetente, Usuario destinatario, string conteudo, DateTime dataHora, string id)
+        protected Mensagem(Usuario remetente, Usuario destinatario, string conteudo, DateTime dataHora, string id)
             : this(remetente, destinatario, conteudo, dataHora, id, false)
         {
         }

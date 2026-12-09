@@ -1,0 +1,87 @@
+# Modelagem e protocolo — Mensageiro IF
+
+Referência do código atual. A documentação abaixo descreve as classes e o protocolo efetivamente implementados; o diário de decisões e a defesa do projeto são entregas separadas.
+
+## Fichas CRC e tabela de classes e responsabilidades
+
+| Classe | Camada | Responsabilidades | Colaborações |
+|---|---|---|---|
+| Usuario | domínio | Conhece apelido, ID e estado online; entra, sai e mantém contatos; compara usuários por apelido | Usuario: para representar os contatos; Pessoa: para associação opcional |
+| Pessoa | domínio | Conhece nome; associa um usuário | Usuario: para manter a associação |
+| Mensagem (abstrata) | domínio | Conhece remetente, destinatário, data, conteúdo e identificador; valida dados comuns | Usuario: para identificar remetente e destinatário |
+| MensagemTexto | domínio | Representa uma mensagem escrita | Mensagem: herda os dados comuns |
+| MensagemArquivo | domínio | Conhece nome e identificador do anexo; representa mensagem com arquivo | Mensagem: herda os dados comuns |
+| MensagemSistema | domínio | Representa aviso geral, de entrada ou de saída; conhece usuário relacionado | Mensagem: herda os dados comuns; Usuario: para identificar o usuário relacionado |
+| Conversa | domínio | Conhece os dois participantes; valida pertencimento das mensagens e ordena histórico | Usuario: participantes; Mensagem: registros da conversa |
+| ServicoDeHistorico | domínio | Guarda, lista, conta e exclui mensagens | IRepositorioDeMensagens: permite trocar a forma de armazenamento |
+| RelatoriosLinq | domínio | Filtra, conta, agrupa e ordena o histórico | Mensagem: dados a consultar |
+| RepositorioEmArquivo | infraestrutura | Persiste e recupera registros de texto, anexo e sistema | IRepositorioDeMensagens: contrato; Mensagem: registros; AnalisadorProtocolo: escape de conteúdo |
+| RepositorioEmMemoria | infraestrutura | Guarda e consulta mensagens em memória | IRepositorioDeMensagens: contrato; Mensagem: registros |
+| GerenciadorDeUsuarios | infraestrutura | Cadastra, busca, lista e persiste usuários | Usuario: objetos cadastrados |
+| AnalisadorProtocolo | infraestrutura | Interpreta comandos; valida campos e escapes | ComandoProtocolo: resultado da análise; ProtocoloInvalidoException: erros |
+| ComandoProtocolo | infraestrutura | Conhece o tipo e os campos de um comando analisado | TipoComando: enumeração |
+| ServidorMensageiro | infraestrutura | Processa login, roteamento, listagem, saída, anexos, avisos e contatos | GerenciadorDeUsuarios: busca usuários; ServicoDeHistorico: persiste e consulta; AnalisadorProtocolo: valida comandos; Conversa: organiza histórico |
+| ICanalDeComunicacao | infraestrutura | Define Enviar e Receber | Implementações de canal: fornecem o transporte |
+| CanalArquivoBase / CanalArquivo | infraestrutura | Lê e escreve a fila de arquivos de texto com acesso exclusivo | ICanalDeComunicacao: contrato; FileStream: acesso ao arquivo |
+| CanalArquivoCliente | infraestrutura | Envia comandos e recebe respostas da sessão pela pasta | ICanalDeComunicacao: contrato; CanalArquivoBase: filas de entrada e saída |
+| CanalTcpCliente / ConexaoTcp | infraestrutura | Envia e recebe linhas codificadas via TCP | ICanalDeComunicacao: contrato; TcpClient e NetworkStream: transporte |
+| CanalTcpServidor | infraestrutura | Aceita conexões TCP | TcpListener: escuta conexões |
+| GerenciadorConexoesTcp | infraestrutura | Atende conexões, associa sessões e envia notificações | ConexaoTcp: transporte; ServidorMensageiro: processamento |
+| ConfiguracaoCanal | infraestrutura | Lê endereço e pasta compartilhada | Variáveis de ambiente: configuração |
+| FrmLogin | apresentação | Lê apelido, escolhe canal e solicita login | ICanalDeComunicacao: envia e recebe; FrmChat: abre o chat |
+| FrmChat | apresentação | Exibe conversas, mensagens, notificações e tabela de histórico; solicita operações | ICanalDeComunicacao: envia comandos e recebe respostas |
+
+## Relacionamentos
+
+| Classe de origem | Classe de destino | Tipo | Multiplicidade | Justificativa |
+|---|---|---|---|---|
+| Usuario | Usuario | associação | 1 para 0..n | porque contatos são usuários que existem independentemente da lista. |
+| Conversa | Usuario | agregação | 1 para 2 | porque os participantes são recebidos no construtor e sobrevivem à conversa. |
+| Conversa | Mensagem | agregação | 1 para 0..n | porque o histórico recebe mensagens persistidas que podem existir fora da instância de Conversa. |
+| Conversa | List de Mensagem | composição | 1 para 1 | porque a coleção é criada e mantida pela própria conversa. |
+| GerenciadorDeUsuarios | Usuario | agregação | 1 para 0..n | porque os usuários cadastrados continuam representados no arquivo quando o gerenciador é encerrado. |
+| ServicoDeHistorico | IRepositorioDeMensagens | agregação | 1 para 1 | porque recebe o repositório pelo construtor e não cria uma implementação concreta. |
+| ServidorMensageiro | GerenciadorDeUsuarios | agregação | 1 para 1 | porque recebe o gerenciador pelo construtor. |
+| ServidorMensageiro | ServicoDeHistorico | agregação | 1 para 1 | porque recebe o serviço pelo construtor. |
+| Pessoa | Usuario | associação | 1 para 0..1 | porque a associação pode ser feita depois da criação dos objetos. |
+| FrmChat | ICanalDeComunicacao | agregação | 1 para 1 | porque o formulário recebe o canal já escolhido e autenticado no login. |
+| CanalArquivoCliente | CanalArquivoBase | composição | 1 para 2 | porque cria as filas de entrada e saída de sua própria sessão. |
+
+Herança: MensagemTexto, MensagemSistema e MensagemArquivo são tipos de Mensagem. A classe base concentra os dados e a validação comuns; os tipos derivados acrescentam o que é próprio de cada um. As interfaces ICanalDeComunicacao e IRepositorioDeMensagens separam o contrato de suas implementações. O domínio não depende de Windows Forms.
+
+## Protocolo
+
+Separador: barra vertical (`|`). Campos de texto escapam %, |, CR e LF como %25, %7C, %0D e %0A. O analisador recusa campos faltando, datas inválidas, escapes desconhecidos e comandos não reconhecidos. Datas usam o formato ISO 8601 round-trip (`o`). O prefixo ERRO identifica falha e OK identifica sucesso. A alternativa de usar ponto e vírgula também exigiria escape; não é o formato implementado.
+
+| Comando | Formato da linha | Resposta de sucesso | Erros previstos | Exemplo |
+|---|---|---|---|---|
+| LOGIN | LOGIN\|apelido | OK\|LOGIN\|apelido | USUARIO_JA_ONLINE, PROTOCOLO_INVALIDO | LOGIN\|ana |
+| ENVIAR | ENVIAR\|origem\|destino\|data\|texto | OK\|ENVIAR\|Mensagem registrada. | REMETENTE_NAO_CONECTADO, DESTINATARIO_INEXISTENTE, DESTINATARIO_INVALIDO, PROTOCOLO_INVALIDO | ENVIAR\|ana\|bruno\|2026-10-14T09:12:00.0000000Z\|Bom dia |
+| ENVIARARQUIVO | ENVIARARQUIVO\|origem\|destino\|data\|texto\|nome\|base64 | OK\|ENVIARARQUIVO\|mensagem | DESTINATARIO_INEXISTENTE, ARQUIVO_VAZIO, ARQUIVO_MUITO_GRANDE, FALHA_AO_SALVAR_ARQUIVO | ENVIARARQUIVO\|ana\|bruno\|2026-10-14T09:12:00.0000000Z\|Anexo\|oi.txt\|T2k= |
+| LISTAR | LISTAR\|apelido[\|contato] | OK\|LISTAR\|histórico | USUARIO_NAO_CONECTADO, DESTINATARIO_INEXISTENTE, PROTOCOLO_INVALIDO | LISTAR\|ana\|bruno |
+| SAIR | SAIR\|apelido | OK\|SAIR\|apelido | USUARIO_NAO_CONECTADO, PROTOCOLO_INVALIDO | SAIR\|ana |
+| USUARIOS | USUARIOS\|apelido | OK\|USUARIOS\|base64 | USUARIO_NAO_CONECTADO | USUARIOS\|ana |
+| ADICIONARCONTATO | ADICIONARCONTATO\|apelido\|contato | OK\|ADICIONARCONTATO\|contato\|estado | DESTINATARIO_INEXISTENTE, NAO_PODE_ADICIONAR_A_SI_MESMO | ADICIONARCONTATO\|ana\|bruno |
+| EXCLUIR | EXCLUIR\|apelido\|id | OK\|EXCLUIR\|id\|origem\|destino | MENSAGEM_NAO_ENCONTRADA, SEM_PERMISSAO_PARA_EXCLUIR | EXCLUIR\|ana\|abc123 |
+| ENCAMINHAR | ENCAMINHAR\|apelido\|destino\|id | OK\|ENCAMINHAR\|destino | SEM_PERMISSAO_PARA_ENCAMINHAR, DESTINATARIO_INEXISTENTE | ENCAMINHAR\|ana\|bruno\|abc123 |
+| NAOLIDAS | NAOLIDAS\|apelido | OK\|NAOLIDAS\|base64 | USUARIO_NAO_CONECTADO | NAOLIDAS\|ana |
+| LIDA | LIDA\|apelido\|contato | OK\|LIDA\|contato | USUARIO_NAO_CONECTADO | LIDA\|ana\|bruno |
+
+Os comandos podem retornar ERRO de protocolo, de sessão ou de arquivo quando aplicável. No modo de pasta, o cliente usa um prefixo SESSAO seguido de um identificador da sessão e do comando textual. A resposta é armazenada em uma fila própria da sessão. O modo TCP usa uma linha Base64 por mensagem; em ambos, o protocolo interpretado pelo servidor permanece o mesmo.
+
+## Casos de teste manual
+
+Execute os casos abaixo nos dois canais, além da suíte MSTest. Registre os resultados obtidos durante a execução, sem confundir resultado esperado com resultado verificado.
+
+| Caso | Procedimento | Resultado esperado |
+|---|---|---|
+| Três usuários | Entrar como ana, bruno e carla | Três sessões e contatos disponíveis |
+| Roteamento | Ana envia a Bruno e a Carla | Cada conversa contém somente suas mensagens e avisos pertinentes |
+| Destino inexistente | Enviar comando para apelido não cadastrado | ERRO e nenhuma mensagem gravada |
+| Offline | Bruno sai, Ana envia mensagem a Bruno e ele entra novamente | Mensagem disponível no histórico |
+| Formato inválido | Enviar comando incompleto ou com data inválida | ERRO; servidor permanece em execução |
+| Anexo | Enviar arquivo abaixo de 5 MB | Registro no histórico; arquivo acessível pela pasta compartilhada |
+| Persistência | Encerrar servidor e clientes e reabrir | Histórico permanece disponível |
+| Histórico | Abrir configuração > Histórico em tabela | DataGridView mostra hora, autor e conteúdo |
+| Troca de canal | Repetir a conversa escolhendo TCP em vez de pasta compartilhada no login | Mesmos comandos, histórico e interface de aplicação |
+| LINQ | Executar servidor com argumento --relatorios prova | Contagem por remetente, busca pelo termo e histórico cronológico |

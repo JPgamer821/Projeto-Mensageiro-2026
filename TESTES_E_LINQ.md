@@ -3,11 +3,11 @@
 ## Onde estão os códigos?
 
 - `MensageiroIF.Tests/AnalisadorProtocoloTests.cs`: 16 testes sobre os comandos de texto, datas, apelidos, escapes e anexos.
-- `MensageiroIF.Tests/RoteamentoTests.cs`: 7 testes sobre login, envio, destinatário, histórico e saída.
+- `MensageiroIF.Tests/RoteamentoTests.cs`: 10 testes sobre login, envio, destinatário, histórico e saída.
 - `MensageiroIF.Tests/ConsultasLinqTests.cs`: 5 testes para os relatórios LINQ.
 - `Projeto Mensageiro - LP2/Classes/RelatoriosLinq.cs`: três consultas LINQ reutilizáveis.
 
-**Total: 28 métodos de teste.** Os testes são cenários propostos. Precisam ser executados antes de considerar a etapa concluída.
+**Total: 31 métodos de teste.** Execute a suíte no Visual Studio ou confira o resultado no GitHub Actions.
 
 ## Como rodar os testes no Visual Studio
 
@@ -62,7 +62,5 @@ O servidor já usa LINQ em outros pontos, como `Where`, `Select`, `FirstOrDefaul
 
 ## Atenções para o grupo
 
-- O servidor usa `ObterOuCadastrar` ao enviar para um destinatário que ainda não foi cadastrado. A regra foi **mantida** nesta proposta. Confiram se ela bate com a exigência do professor.
-- A interface gráfica e o protocolo de comunicação existentes não foram modificados.
-- A branch mantém a versão principal intacta até o grupo revisar e aprovar o PR.
+- O servidor rejeita destinatários não cadastrados, mas permite mensagens a usuários cadastrados que estejam offline.
 - Registrem no diário da disciplina quais recursos de IA ajudaram na elaboração dos testes e consultas, e expliquem o que vocês revisaram.

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Globalization;
+using System.IO;
 
 namespace Projeto_Mensageiro___LP2.Comunicacao
 {
@@ -256,6 +257,7 @@ namespace Projeto_Mensageiro___LP2.Comunicacao
                 throw new ProtocoloInvalidoException("Apelido vazio.");
 
             if (apelido.Trim() != apelido ||
+                apelido.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
                 apelido.Contains("%") ||
                 apelido.Contains("|") ||
                 apelido.Contains("\r") ||

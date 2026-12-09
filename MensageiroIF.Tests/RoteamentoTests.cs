@@ -75,6 +75,39 @@ namespace MensageiroIF.Tests
         }
 
         [TestMethod]
+        public void DestinatarioInexistente_NaoCadastraNemSalva()
+        {
+            servidor.Processar("LOGIN|joao");
+
+            Assert.AreEqual("ERRO|DESTINATARIO_INEXISTENTE",
+                servidor.Processar(ComandoEnviar("joao", "desconhecido", "Oi")));
+            Assert.AreEqual(0, historico.Listar().OfType<MensagemTexto>().Count());
+            Assert.AreEqual("ERRO|DESTINATARIO_INEXISTENTE",
+                servidor.Processar("ADICIONARCONTATO|joao|desconhecido"));
+        }
+
+        [TestMethod]
+        public void DestinatarioOfflineCadastrado_RecebeMensagem()
+        {
+            servidor.Processar("LOGIN|joao");
+            servidor.Processar("LOGIN|maria");
+            servidor.Processar("SAIR|maria");
+            StringAssert.StartsWith(
+                servidor.Processar(ComandoEnviar("joao", "maria", "Oi")),
+                "OK|ENVIAR|");
+            servidor.Processar("LOGIN|maria");
+            StringAssert.Contains(servidor.Processar("LISTAR|maria|joao"), "Oi");
+        }
+
+        [TestMethod]
+        public void ProtocoloInvalido_NaoInterrompeServidor()
+        {
+            StringAssert.StartsWith(servidor.Processar(null), "ERRO|PROTOCOLO_INVALIDO");
+            StringAssert.StartsWith(servidor.Processar("ENVIAR|joao"), "ERRO|PROTOCOLO_INVALIDO");
+            Assert.AreEqual("OK|LOGIN|joao", servidor.Processar("LOGIN|joao"));
+        }
+
+        [TestMethod]
         public void RemetenteDesconectado_NaoConsegueEnviar()
         {
             servidor.Processar("LOGIN|maria");

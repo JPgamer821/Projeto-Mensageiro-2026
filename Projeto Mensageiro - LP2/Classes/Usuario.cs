@@ -9,7 +9,8 @@ namespace Projeto_Mensageiro___LP2.Classes
         public int Id { get; private set; }
         public bool Online { get; private set; }
         public Pessoa Pessoa { get; private set; }
-        public List<Usuario> Contatos { get; }
+        private readonly List<Usuario> contatos = new List<Usuario>();
+        public IReadOnlyList<Usuario> Contatos { get { return contatos.AsReadOnly(); } }
 
         public Usuario(string apelido, int id)
         {
@@ -21,7 +22,7 @@ namespace Projeto_Mensageiro___LP2.Classes
             Apelido = apelido.Trim();
             Id = id;
             Online = false;
-            Contatos = new List<Usuario>();
+
         }
 
         public Usuario(string apelido) : this(apelido, 0) { }
@@ -33,7 +34,7 @@ namespace Projeto_Mensageiro___LP2.Classes
         {
             if (contato == null) throw new ArgumentNullException(nameof(contato));
             if (Equals(contato)) throw new ArgumentException("Nao adicione voce mesmo como contato.");
-            if (!Contatos.Contains(contato)) Contatos.Add(contato);
+            if (!contatos.Contains(contato)) contatos.Add(contato);
         }
 
         internal void AssociarPessoa(Pessoa pessoa)

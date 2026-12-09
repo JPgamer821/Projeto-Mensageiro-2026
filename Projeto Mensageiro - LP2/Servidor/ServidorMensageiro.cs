@@ -10,6 +10,7 @@ namespace Projeto_Mensageiro___LP2.Servidor
 {
     internal class ServidorMensageiro
     {
+        private readonly object bloqueioProcessamento = new object();
         private GerenciadorDeUsuarios gerenciador;
         private ServicoDeHistorico historico;
         private string pastaArquivos;
@@ -47,14 +48,26 @@ namespace Projeto_Mensageiro___LP2.Servidor
             Directory.CreateDirectory(pastaArquivos);
 
             caminhoNaoLidas = Path.Combine(pasta, "nao_lidas.txt");
+            CarregarNaoLidas();
 
             Console.WriteLine("Pasta de arquivos: " + pastaArquivos);
         }
 
         public string Processar(string linha)
         {
+            lock (bloqueioProcessamento)
+            {
+                return ProcessarComando(linha);
+            }
+        }
+
+        private string ProcessarComando(string linha)
+        {
             try
             {
+                if (string.IsNullOrWhiteSpace(linha))
+                    throw new ProtocoloInvalidoException("A linha esta vazia.");
+
                 if (linha.StartsWith("NAOLIDAS|"))
                 {
                     string apelido = linha.Substring("NAOLIDAS|".Length);
@@ -113,6 +126,29 @@ namespace Projeto_Mensageiro___LP2.Servidor
             {
                 return "ERRO|PROTOCOLO_INVALIDO|" + erro.Message;
             }
+            catch (IOException erro)
+            {
+                Console.WriteLine(erro.Message);
+                return "ERRO|FALHA_DE_ARQUIVO";
+            }
+            catch (UnauthorizedAccessException erro)
+            {
+                Console.WriteLine(erro.Message);
+                return "ERRO|ACESSO_NEGADO";
+            }
+            catch (FormatException erro)
+            {
+                Console.WriteLine(erro.Message);
+                return "ERRO|FORMATO_INVALIDO";
+            }
+            catch (ArgumentException erro)
+            {
+                return "ERRO|ARGUMENTO_INVALIDO|" + erro.Message;
+            }
+            catch (InvalidOperationException erro)
+            {
+                return "ERRO|OPERACAO_INVALIDA|" + erro.Message;
+            }
         }
 
         private string Login(string apelido)
@@ -130,11 +166,11 @@ namespace Projeto_Mensageiro___LP2.Servidor
             if (usuario.Online)
                 return "ERRO|USUARIO_JA_ONLINE";
 
-            usuario.Entrar();
-
             historico.Guardar(
                 new MensagemSistema(
                     usuario, TipoAvisoSistema.Entrada));
+
+            usuario.Entrar();
 
             return "OK|LOGIN|" + usuario.Apelido;
         }
@@ -149,7 +185,13 @@ namespace Projeto_Mensageiro___LP2.Servidor
                 return "ERRO|REMETENTE_NAO_CONECTADO";
 
             Usuario destinatario =
-                gerenciador.ObterOuCadastrar(comando.Destinatario);
+                gerenciador.Buscar(comando.Destinatario);
+
+            if (destinatario == null)
+                return "ERRO|DESTINATARIO_INEXISTENTE";
+
+            if (remetente.Equals(destinatario))
+                return "ERRO|DESTINATARIO_INVALIDO";
 
             Mensagem mensagem = new MensagemTexto(
                 remetente,
@@ -179,7 +221,13 @@ namespace Projeto_Mensageiro___LP2.Servidor
                 return "ERRO|REMETENTE_NAO_CONECTADO";
 
             Usuario destinatario =
-                gerenciador.ObterOuCadastrar(comando.Destinatario);
+                gerenciador.Buscar(comando.Destinatario);
+
+            if (destinatario == null)
+                return "ERRO|DESTINATARIO_INEXISTENTE";
+
+            if (remetente.Equals(destinatario))
+                return "ERRO|DESTINATARIO_INVALIDO";
 
             if (comando.DadosArquivo == null ||
                 comando.DadosArquivo.Length == 0)
@@ -250,46 +298,32 @@ namespace Projeto_Mensageiro___LP2.Servidor
             if (usuario == null || !usuario.Online)
                 return "ERRO|USUARIO_NAO_CONECTADO";
 
-            var mensagens = historico.Listar()
-                .Where(m =>
-                    !(m is MensagemSistema) &&
-                    (
+            IEnumerable<Mensagem> mensagens;
 
-                        (contato == null &&
-                            (
-                                (m.Remetente != null &&
-                                 m.Remetente.Equals(usuario)) ||
+            if (contato == null)
+            {
+                mensagens = historico.Listar()
+                    .Where(m => m is MensagemSistema ||
+                        usuario.Equals(m.Remetente) || usuario.Equals(m.Destinatario))
+                    .OrderBy(m => m.DataHora);
+            }
+            else
+            {
+                Usuario outro = gerenciador.Buscar(contato);
+                if (outro == null)
+                    return "ERRO|DESTINATARIO_INEXISTENTE";
+                if (usuario.Equals(outro))
+                    return "ERRO|DESTINATARIO_INVALIDO";
 
-                                (m.Destinatario != null &&
-                                 m.Destinatario.Equals(usuario))
-                            )
-                        )
+                Conversa conversa = new Conversa(usuario, outro);
+                foreach (Mensagem mensagem in RelatoriosLinq.HistoricoEntre(
+                    historico.Listar(), usuario.Apelido, outro.Apelido))
+                {
+                    conversa.AdicionarMensagem(mensagem);
+                }
 
-                        ||
-
-                        (contato != null &&
-                            m.Remetente != null &&
-                            m.Destinatario != null &&
-                            (
-                                (
-                                    m.Remetente.Equals(usuario) &&
-                                    string.Equals(
-                                        m.Destinatario.Apelido,
-                                        contato,
-                                        StringComparison.OrdinalIgnoreCase)
-                                )
-                                ||
-                                (
-                                    m.Destinatario.Equals(usuario) &&
-                                    string.Equals(
-                                        m.Remetente.Apelido,
-                                        contato,
-                                        StringComparison.OrdinalIgnoreCase)
-                                )
-                            )
-                        )
-                    )
-                );
+                mensagens = conversa.ObterMensagens();
+            }
 
             if (!mensagens.Any())
                 return "OK|LISTAR|Nenhuma mensagem encontrada.";
@@ -341,7 +375,9 @@ namespace Projeto_Mensageiro___LP2.Servidor
             Usuario contato = gerenciador.Buscar(contatoApelido);
 
             if (contato == null)
-                contato = gerenciador.ObterOuCadastrar(contatoApelido);
+                return "ERRO|DESTINATARIO_INEXISTENTE";
+
+            solicitante.AdicionarContato(contato);
 
             return "OK|ADICIONARCONTATO|" + contato.Apelido + "|" +
                 (contato.Online ? "1" : "0");
@@ -462,7 +498,13 @@ namespace Projeto_Mensageiro___LP2.Servidor
             }
 
             Usuario destinatario =
-                gerenciador.ObterOuCadastrar(comando.Destinatario);
+                gerenciador.Buscar(comando.Destinatario);
+
+            if (destinatario == null)
+                return "ERRO|DESTINATARIO_INEXISTENTE";
+
+            if (remetente.Equals(destinatario))
+                return "ERRO|DESTINATARIO_INVALIDO";
 
             MensagemArquivo arquivoOriginal =
                 original as MensagemArquivo;

@@ -3,6 +3,7 @@ name: Testes unitarios Mensageiro IF
 on:
   push:
     branches:
+      - main
       - feature/testes-unitarios-linq-2026-12-05
   pull_request:
     branches:

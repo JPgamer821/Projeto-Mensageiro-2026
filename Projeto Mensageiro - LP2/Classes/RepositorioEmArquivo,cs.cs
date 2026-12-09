@@ -50,11 +50,13 @@ namespace Projeto_Mensageiro___LP2.Classes
 
                 string[] partes = linha.Split('|');
 
-                DateTime data = DateTime.ParseExact(
-                    partes[1],
-                    "o",
-                    CultureInfo.InvariantCulture,
-                    DateTimeStyles.RoundtripKind);
+                DateTime data;
+                if (partes.Length < 2 || !DateTime.TryParseExact(
+                    partes[1], "o", CultureInfo.InvariantCulture,
+                    DateTimeStyles.RoundtripKind, out data))
+                {
+                    throw new FormatException("Data inválida no histórico.");
+                }
 
                 if (partes[0] == "TEXTO" &&
                     (partes.Length == 5 || partes.Length == 6))

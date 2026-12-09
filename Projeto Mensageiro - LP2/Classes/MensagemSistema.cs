@@ -52,7 +52,7 @@ namespace Projeto_Mensageiro___LP2.Classes
 
         public override string ToString()
         {
-            return $"{DataHora:HH:mm} - [SISTEMA] {Conteudo}";
+            return $"{DataHora:HH:mm} - SISTEMA: {Conteudo}";
         }
     }
 }

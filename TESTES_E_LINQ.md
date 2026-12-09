@@ -3,11 +3,13 @@
 ## Onde estão os códigos?
 
 - `MensageiroIF.Tests/AnalisadorProtocoloTests.cs`: 16 testes sobre os comandos de texto, datas, apelidos, escapes e anexos.
-- `MensageiroIF.Tests/RoteamentoTests.cs`: 10 testes sobre login, envio, destinatário, histórico e saída.
+- `MensageiroIF.Tests/RoteamentoTests.cs`: 11 testes sobre login, envio, destinatário, histórico e saída.
 - `MensageiroIF.Tests/ConsultasLinqTests.cs`: 5 testes para os relatórios LINQ.
 - `Projeto Mensageiro - LP2/Classes/RelatoriosLinq.cs`: três consultas LINQ reutilizáveis.
 
-**Total: 31 métodos de teste.** Execute a suíte no Visual Studio ou confira o resultado no GitHub Actions.
+- `MensageiroIF.Tests/CanalEPersistenciaTests.cs`: 4 testes de comunicação por arquivo, TCP, persistência e igualdade de usuários.
+
+**Total: 36 métodos de teste.** Execute a suíte no Visual Studio ou confira o resultado no GitHub Actions.
 
 ## Como rodar os testes no Visual Studio
 
@@ -28,7 +30,7 @@ O projeto de testes usa **MSTest** e referencia o projeto do servidor, em `.NET 
 2. Escolha **Vários projetos de inicialização**.
 3. Marque `Start` para `Projeto Mensageiro - LP2` (servidor Console) e `ClienteMensageiro` (janela de login).
 4. Deixe `ComunicacaoCompartilhada` e `MensageiroIF.Tests` como `None`.
-5. Execute com `F5` ou `Ctrl+F5`.
+5. Execute com `F5` ou `Ctrl+F5`. Na tela de login, escolha Pasta compartilhada ou TCP.
 6. Para conversar entre dois usuários no mesmo computador, abra outra instância do projeto `ClienteMensageiro` via botão direito **Depurar > Iniciar Nova Instância**.
 
 ## As três consultas LINQ

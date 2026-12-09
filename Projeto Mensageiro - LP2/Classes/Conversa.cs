@@ -38,7 +38,9 @@ namespace Projeto_Mensageiro___LP2.Classes
             if (mensagem is MensagemSistema)
             {
 
-                if (mensagem.Destinatario != null && !Participa(mensagem.Destinatario))
+                MensagemSistema aviso = (MensagemSistema)mensagem;
+                if ((aviso.Destinatario != null && !Participa(aviso.Destinatario)) ||
+                    (aviso.UsuarioRelacionado != null && !Participa(aviso.UsuarioRelacionado)))
                     throw new InvalidOperationException("O aviso nao pertence a esta conversa.");
             }
             else

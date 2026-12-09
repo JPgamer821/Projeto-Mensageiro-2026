@@ -119,7 +119,9 @@ namespace ClienteMensageiro
 
             CarregarCor();
             AplicarTema();
-            CarregarContatos();
+            try { CarregarContatos(); }
+            catch (IOException erro) { MessageBox.Show("Erro ao carregar contatos: " + erro.Message); }
+            catch (UnauthorizedAccessException erro) { MessageBox.Show("Erro ao carregar contatos: " + erro.Message); }
             temporizador.Start();
 
             try
@@ -131,7 +133,7 @@ namespace ClienteMensageiro
             catch (Exception erro)
             {
                 aguardandoUsuarios = false;
-                MessageBox.Show("Não foi possível iniciar a comunicação TCP: " + erro.Message);
+                MessageBox.Show("Não foi possível iniciar a comunicação: " + erro.Message);
             }
 
 
@@ -210,7 +212,9 @@ namespace ClienteMensageiro
 
         private void SalvarContatos()
         {
-            File.WriteAllLines(ObterCaminhoContatos(), conversas.Keys.ToArray());
+            try { File.WriteAllLines(ObterCaminhoContatos(), conversas.Keys.ToArray()); }
+            catch (IOException erro) { MessageBox.Show("Erro ao salvar contatos: " + erro.Message); }
+            catch (UnauthorizedAccessException erro) { MessageBox.Show("Erro ao salvar contatos: " + erro.Message); }
         }
 
         private void CarregarContatos()
@@ -1255,7 +1259,12 @@ namespace ClienteMensageiro
                 }
             };
 
+            ToolStripMenuItem itemHistorico =
+                new ToolStripMenuItem("Histórico em tabela");
+            itemHistorico.Click += (s, args) => MostrarHistoricoTabela();
+
             menu.Items.Add(itemCores);
+            menu.Items.Add(itemHistorico);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(itemAdicionar);
 
@@ -1263,6 +1272,54 @@ namespace ClienteMensageiro
                 new Point(0, btnConfiguracoes.Height));
         }
 
+
+        private void MostrarHistoricoTabela()
+        {
+            string contato = ObterContatoSelecionado();
+            string conteudo;
+            if (contato == null || !historicos.TryGetValue(contato, out conteudo))
+            {
+                MessageBox.Show("Selecione uma conversa e aguarde o histórico carregar.");
+                return;
+            }
+
+            using (Form janela = new Form())
+            using (DataGridView tabela = new DataGridView())
+            {
+                janela.Text = "Histórico - " + contato;
+                janela.StartPosition = FormStartPosition.CenterParent;
+                janela.ClientSize = new Size(760, 430);
+                tabela.Dock = DockStyle.Fill;
+                tabela.ReadOnly = true;
+                tabela.AllowUserToAddRows = false;
+                tabela.AllowUserToDeleteRows = false;
+                tabela.RowHeadersVisible = false;
+                tabela.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+                tabela.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
+                tabela.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+                tabela.Columns.Add("Hora", "Hora");
+                tabela.Columns.Add("Autor", "Autor");
+                tabela.Columns.Add("Conteudo", "Conteúdo");
+                tabela.Columns[2].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+
+                MatchCollection registros = Regex.Matches(conteudo,
+                    @"(?m)^\d{2}:\d{2} - .*?(?=^\d{2}:\d{2} - |\z)",
+                    RegexOptions.Singleline);
+                foreach (Match registro in registros)
+                {
+                    Match partes = Regex.Match(registro.Value.TrimEnd('\r', '\n'),
+                        @"^(\d{2}:\d{2}) - (.*?): (.*)$", RegexOptions.Singleline);
+                    if (!partes.Success) continue;
+
+                    string texto = Regex.Replace(partes.Groups[3].Value,
+                        @"\s*\[MSGID:[a-fA-F0-9]+\]", "");
+                    tabela.Rows.Add(partes.Groups[1].Value, partes.Groups[2].Value, texto);
+                }
+
+                janela.Controls.Add(tabela);
+                janela.ShowDialog(this);
+            }
+        }
 
         private ContatoItem SelecionarContatoCadastrado(
             List<ContatoItem> usuarios)

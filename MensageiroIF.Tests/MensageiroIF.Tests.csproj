@@ -12,5 +12,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Projeto Mensageiro - LP2\Projeto Mensageiro - LP2.csproj" />
+    <ProjectReference Include="..\ComunicacaoCompartilhada\ComunicacaoCompartilhada.csproj" />
   </ItemGroup>
 </Project>

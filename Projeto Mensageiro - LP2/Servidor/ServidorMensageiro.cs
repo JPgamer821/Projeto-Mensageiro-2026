@@ -307,10 +307,18 @@ namespace Projeto_Mensageiro___LP2.Servidor
                     return "ERRO|DESTINATARIO_INVALIDO";
 
                 Conversa conversa = new Conversa(usuario, outro);
+                List<Mensagem> todas = historico.Listar();
                 foreach (Mensagem mensagem in RelatoriosLinq.HistoricoEntre(
-                    historico.Listar(), usuario.Apelido, outro.Apelido))
+                    todas, usuario.Apelido, outro.Apelido))
                 {
                     conversa.AdicionarMensagem(mensagem);
+                }
+
+                foreach (MensagemSistema aviso in todas.OfType<MensagemSistema>())
+                {
+                    if (conversa.Participa(aviso.UsuarioRelacionado) ||
+                        conversa.Participa(aviso.Destinatario))
+                        conversa.AdicionarMensagem(aviso);
                 }
 
                 mensagens = conversa.ObterMensagens();

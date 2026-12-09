@@ -70,7 +70,10 @@ namespace ClienteMensageiro
                 if (resposta == null)
                 {
                     if ((DateTime.Now - inicioLogin).TotalSeconds > 10)
+                    {
+                        try { canal.Enviar("SAIR|" + txtApelido.Text.Trim()); } catch { }
                         FalhaLogin("O servidor não respondeu.");
+                    }
                     return;
                 }
 

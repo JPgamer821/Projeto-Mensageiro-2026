@@ -64,6 +64,8 @@ João Pedro elaborou o conjunto inicial de classes e o encaminhou ao Heitor, tra
 
 Efrain José da Silva Matos também participou do projeto, auxiliando os colegas ao longo do desenvolvimento e contribuindo com discussões e pequenas decisões. Sua participação teve caráter de apoio às atividades do grupo, sem uma decisão técnica de maior porte atribuída exclusivamente a ele nos registros recuperados.
 
+A organização e a distribuição das tarefas foram definidas em comum acordo pelos três integrantes. A divisão não foi necessariamente igual em volume de trabalho, pois consideramos a disponibilidade, as dificuldades e os compromissos de cada integrante, incluindo estágio, questões de saúde, atividades de teatro e outros compromissos pessoais e escolares. Chegamos a um consenso sobre as responsabilidades e as formas de contribuição de cada um, adotando uma dinâmica de trabalho ajustada às nossas circunstâncias. Assim, diferenças na quantidade de tarefas, nos períodos de participação ou nas atividades atribuídas a cada integrante refletem a organização acordada pelo grupo, e não uma exigência de que todos realizassem as mesmas tarefas nos mesmos dias.
+
 ## Fontes utilizadas na consolidação
 
 - **Caderno de Entrega — Bloco A (Aula 10):** fotografias de 09/10/2026, contendo a modelagem em papel, as fichas CRC e as decisões iniciais do protocolo.

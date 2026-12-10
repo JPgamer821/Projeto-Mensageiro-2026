@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Globalization;
 using System.IO;
+using System.Text.RegularExpressions;
 
 namespace Projeto_Mensageiro___LP2.Comunicacao
 {
@@ -13,7 +14,22 @@ namespace Projeto_Mensageiro___LP2.Comunicacao
             if (string.IsNullOrWhiteSpace(linha))
                 throw new ProtocoloInvalidoException("A linha esta vazia.");
 
-            string[] campos = linha.Split('|');
+            // Valida o envelope textual antes de dividir os campos.
+            // CR, LF e barras no conteúdo são transportados pelos escapes do protocolo.
+            if (!Regex.IsMatch(linha, @"\A[ \t]*[A-Za-z]+[ \t]*(?:\|[^\r\n]*)?\z"))
+                throw new ProtocoloInvalidoException("Formato de linha invalido.");
+
+            bool enviarTexto = Regex.IsMatch(linha, @"\A[ \t]*ENVIAR[ \t]*(?:\||\z)",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+            if (enviarTexto && !Regex.IsMatch(linha,
+                @"\A[ \t]*ENVIAR[ \t]*\|[^|\r\n]+\|[^|\r\n]+\|\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{7}(?:Z|[+-]\d{2}:\d{2})?\|[^|\r\n]+\z",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                throw new ProtocoloInvalidoException("Formato invalido no comando ENVIAR.");
+
+            // ENVIAR tem cinco campos. Os demais têm no máximo sete;
+            // o oitavo pedaço permite detectar campos excedentes sem dividi-los indefinidamente.
+            string[] campos = linha.Split(new[] { '|' }, enviarTexto ? 5 : 8);
             string comando = campos[0].Trim().ToUpperInvariant();
 
             switch (comando)

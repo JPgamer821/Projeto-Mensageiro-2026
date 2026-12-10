@@ -142,6 +142,39 @@ namespace MensageiroIF.Tests
                     "|Veja o anexo|foto.png|NAO_E_BASE64"));
         }
 
+
+        [TestMethod]
+        public void EnviarComRemetenteVazio_LancaErro()
+        {
+            Assert.ThrowsException<ProtocoloInvalidoException>(
+                () => AnalisadorProtocolo.Analisar(
+                    "ENVIAR||maria|" + Data() + "|Oi"));
+        }
+
+        [TestMethod]
+        public void EnviarComBarraNaoEscapada_LancaErro()
+        {
+            Assert.ThrowsException<ProtocoloInvalidoException>(
+                () => AnalisadorProtocolo.Analisar(
+                    "ENVIAR|joao|maria|" + Data() + "|Oi | dia"));
+        }
+
+        [TestMethod]
+        public void LinhaComQuebraNaoEscapada_LancaErro()
+        {
+            Assert.ThrowsException<ProtocoloInvalidoException>(
+                () => AnalisadorProtocolo.Analisar(
+                    "ENVIAR|joao|maria|" + Data() + "|Oi\nOutra linha"));
+        }
+
+        [TestMethod]
+        public void Enviar_PreservaEspacosDoConteudo()
+        {
+            var comando = AnalisadorProtocolo.Analisar(
+                "  enviar  |joao|maria|" + Data() + "|  Bom dia  ");
+            Assert.AreEqual("  Bom dia  ", comando.Texto);
+        }
+
         [TestMethod]
         public void EncaminharValido_InterpretaId()
         {

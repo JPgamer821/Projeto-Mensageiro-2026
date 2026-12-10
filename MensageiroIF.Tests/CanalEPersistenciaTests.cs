@@ -100,6 +100,49 @@ namespace MensageiroIF.Tests
             Assert.AreEqual(TipoAvisoSistema.Saida, mensagens.OfType<MensagemSistema>().Single().Tipo);
         }
 
+
+        [TestMethod]
+        public void Repositorio_HistoricoNovoAppendReaberturaELinhaVazia()
+        {
+            string caminho = Path.Combine(pasta, "historico.txt");
+            Assert.IsFalse(File.Exists(caminho));
+            var joao = new Usuario("joao");
+            var maria = new Usuario("maria");
+            var repositorio = new RepositorioEmArquivo(caminho);
+            Assert.AreEqual(0, repositorio.Listar().Count);
+
+            repositorio.Guardar(new MensagemTexto(joao, maria, "Primeira"));
+            repositorio.Guardar(new MensagemTexto(maria, joao, "Segunda"));
+            repositorio.Guardar(new MensagemTexto(joao, maria, "Terceira | 100%"));
+            Assert.AreEqual(3, File.ReadAllLines(caminho).Length);
+
+            repositorio = new RepositorioEmArquivo(caminho);
+            Assert.AreEqual(3, repositorio.Listar().Count);
+            Assert.AreEqual("Terceira | 100%", repositorio.Listar()[2].Conteudo);
+            repositorio.Guardar(new MensagemTexto(maria, joao, "Quarta"));
+            Assert.AreEqual(4, File.ReadAllLines(caminho).Length);
+
+            File.AppendAllText(caminho, Environment.NewLine);
+            var mensagens = new RepositorioEmArquivo(caminho).Listar();
+            Assert.AreEqual(4, mensagens.Count);
+            CollectionAssert.AreEqual(new[] { "Primeira", "Segunda", "Terceira | 100%", "Quarta" },
+                mensagens.Select(m => m.Conteudo).ToArray());
+        }
+
+        [TestMethod]
+        public void Repositorio_LiberaArquivoAposGravarELer()
+        {
+            string caminho = Path.Combine(pasta, "historico.txt");
+            var repositorio = new RepositorioEmArquivo(caminho);
+            repositorio.Guardar(new MensagemTexto(new Usuario("joao"), new Usuario("maria"), "Oi"));
+            Assert.AreEqual(1, repositorio.Listar().Count);
+            using (var arquivo = File.Open(caminho, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                Assert.IsTrue(arquivo.Length > 0);
+            File.Delete(caminho);
+            Assert.IsFalse(File.Exists(caminho));
+            Assert.AreEqual(0, new RepositorioEmArquivo(caminho).Listar().Count);
+        }
+
         [TestMethod]
         public void Usuario_MesmoApelidoNaoDuplicaNoHashSet()
         {

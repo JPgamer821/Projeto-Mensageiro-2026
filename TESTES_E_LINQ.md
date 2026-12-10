@@ -2,18 +2,18 @@
 
 ## Onde estão os códigos?
 
-- `MensageiroIF.Tests/AnalisadorProtocoloTests.cs`: 16 testes sobre os comandos de texto, datas, apelidos, escapes e anexos.
+- `MensageiroIF.Tests/AnalisadorProtocoloTests.cs`: 20 testes sobre os comandos de texto, datas, apelidos, escapes e anexos.
 - `MensageiroIF.Tests/RoteamentoTests.cs`: 14 testes sobre login, envio, destinatário, histórico, saída e foto de perfil.
 - `MensageiroIF.Tests/ConsultasLinqTests.cs`: 7 testes para os relatórios LINQ.
 - `Projeto Mensageiro - LP2/Classes/RelatoriosLinq.cs`: cinco consultas LINQ reutilizáveis.
 
-- `MensageiroIF.Tests/CanalEPersistenciaTests.cs`: 4 testes de comunicação por arquivo, TCP, persistência e igualdade de usuários.
+- `MensageiroIF.Tests/CanalEPersistenciaTests.cs`: 6 testes de comunicação por arquivo, TCP, persistência e igualdade de usuários.
 
 - `MensageiroIF.Tests/InterfaceTests.cs`: dois testes de interface em Windows: seleção de canal no login, e chat com canal simulado, busca, troca de conversa, envio, foto e captura.
 
 - `MensageiroIF.Tests/AudioTests.cs`: 5 testes de WAV, roteamento, download autorizado, encaminhamento e persistência.
 
-**Total: 48 métodos de teste.** Execute a suíte no Visual Studio ou confira o resultado no GitHub Actions.
+**Total: 54 métodos de teste.** Execute a suíte no Visual Studio ou confira o resultado no GitHub Actions.
 
 ## Como rodar os testes no Visual Studio
 
@@ -70,3 +70,38 @@ O servidor já usa LINQ em outros pontos, como `Where`, `Select`, `FirstOrDefaul
 
 - O servidor rejeita destinatários não cadastrados, mas permite mensagens a usuários cadastrados que estejam offline.
 - Registrem no diário da disciplina quais recursos de IA ajudaram na elaboração dos testes e consultas, e expliquem o que vocês revisaram.
+
+## Casos de teste do analisador — Aula 11
+
+Os exemplos abaixo usam DATA = `2026-11-04T09:30:00.0000000Z`, no formato round-trip do protocolo real. Os resultados são expectativas verificadas pelas asserções dos testes correspondentes; confira a execução da versão atual no GitHub Actions.
+
+| Caso | Entrada (DATA substituída pela data acima) | Resultado esperado | Método MSTest |
+|---|---|---|---|
+| Válido 1 | LOGIN\|joao | Comando Login; apelido joao | LoginValido_ExtraiApelido |
+| Válido 2 | ENVIAR\|joao\|maria\|DATA\|Bom dia | Remetente, destinatário e texto extraídos | EnviarValido_ExtraiRemetenteDestinatarioEConteudo |
+| Válido 3 | ENVIAR\|joao\|maria\|DATA\|Oi %7C 100%25%0ATudo bem? | Texto decodificado com barra, porcentagem e quebra de linha | TextoCodificado_PreservaBarraPorcentagemEQuebras |
+| Inválido 1 | ENVIAR\|joao\|maria | ProtocoloInvalidoException | EnviarIncompleto_LancaErro |
+| Inválido 2 | ENVIAR\|joao\|maria\|ontem\|Oi | ProtocoloInvalidoException | EnviarComDataInvalida_LancaErro |
+| Inválido 3 | Linha com apenas espaços | ProtocoloInvalidoException | LinhaEmBranco_LancaErro |
+| Inválido 4 | ENVIAR\|\|maria\|DATA\|Oi | ProtocoloInvalidoException | EnviarComRemetenteVazio_LancaErro |
+| Inválido 5 | ENVIAR\|joao\|maria\|DATA\|Oi \| dia | ProtocoloInvalidoException; separador deve ser escapado | EnviarComBarraNaoEscapada_LancaErro |
+| Inválido 6 | Linha com quebra de linha literal no conteúdo | ProtocoloInvalidoException; usar %0A | LinhaComQuebraNaoEscapada_LancaErro |
+| Válido 4 | Comando enviar em minúsculas, espaços ao redor do comando e do texto | Comando aceito; espaços do texto preservados | Enviar_PreservaEspacosDoConteudo |
+
+## Critérios de persistência — Aula 12
+
+Os testes abaixo usam arquivos temporários próprios e não modificam o histórico real de um usuário. A conferência pela interface do cliente deve ser feita na demonstração, de preferência com uma cópia isolada dos dados.
+
+| Critério da seção 9.2 | Resultado esperado | Teste automatizado |
+|---|---|---|
+| Histórico inexistente | Repositório inicia vazio | Repositorio_HistoricoNovoAppendReaberturaELinhaVazia |
+| Três mensagens gravadas | Três linhas no formato de persistência | Repositorio_HistoricoNovoAppendReaberturaELinhaVazia |
+| Reabrir histórico | Recuperar as três mensagens | Repositorio_HistoricoNovoAppendReaberturaELinhaVazia |
+| Quarta mensagem | Quatro linhas e registros anteriores mantidos | Repositorio_HistoricoNovoAppendReaberturaELinhaVazia |
+| Texto com barra | Conteúdo recuperado integralmente | Repositorio_HistoricoNovoAppendReaberturaELinhaVazia |
+| Linha vazia | Ignorada sem exceção | Repositorio_HistoricoNovoAppendReaberturaELinhaVazia |
+| Recurso liberado | Acesso exclusivo e exclusão do arquivo depois de leitura/escrita | Repositorio_LiberaArquivoAposGravarELer |
+
+## Demonstração do canal por arquivo
+
+Abra servidor e três clientes na pasta de teste, envie mensagens nos dois sentidos e confira a entrega automática, sem duplicação. Repita a comunicação selecionando TCP no login. O teste CanalArquivo_EntregaEmOrdem verifica a entrega em ordem e o consumo das linhas; CanalTcp_EnviaERecebePelaInterface verifica o transporte TCP pela mesma interface. A demonstração presencial de clientes reais e os testes com microfone físico são verificações manuais distintas dos testes automatizados.

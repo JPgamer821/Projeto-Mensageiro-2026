@@ -66,7 +66,7 @@ namespace ClienteMensageiro
             Color.FromArgb(255, 218, 226)
         };
         private int indiceCor;
-
+        private readonly ContextMenuStrip menuPerfil = new ContextMenuStrip();
 
         public FrmChat(string apelido, ICanalDeComunicacao canal)
         {
@@ -87,7 +87,12 @@ namespace ClienteMensageiro
             btnPerfil.FlatStyle = FlatStyle.Flat;
             btnPerfil.FlatAppearance.BorderSize = 0;
             btnPerfil.Cursor = Cursors.Hand;
-            btnPerfil.Click += (s, e) => AbrirMenuPerfil();
+            menuPerfil.Items.Add("Trocar foto de perfil", null,
+                (s, e) => BeginInvoke((Action)TrocarFoto));
+            menuPerfil.Items.Add("Remover foto", null,
+                (s, e) => BeginInvoke((Action)(() => EnviarFoto("-"))));
+            btnPerfil.Click += (s, e) =>
+                menuPerfil.Show(btnPerfil, new Point(0, btnPerfil.Height));
             pnlTitulo.Controls.Add(btnPerfil);
             btnPerfil.BringToFront();
 
@@ -479,14 +484,7 @@ namespace ClienteMensageiro
             listaContatos.Invalidate();
         }
 
-        private void AbrirMenuPerfil()
-        {
-            var menu = new ContextMenuStrip();
-            menu.Items.Add("Trocar foto de perfil", null, (s, e) => TrocarFoto());
-            menu.Items.Add("Remover foto", null, (s, e) => EnviarFoto("-"));
-            menu.Closed += (s, e) => menu.Dispose();
-            menu.Show(btnPerfil, new Point(0, btnPerfil.Height));
-        }
+        
 
         private void TrocarFoto()
         {
@@ -1913,6 +1911,11 @@ namespace ClienteMensageiro
         }
 
         private void pnlTitulo_Paint(object sender, PaintEventArgs e)
+        {
+
+        }
+
+        private void lblTitulo_Click(object sender, EventArgs e)
         {
 
         }
